@@ -8,7 +8,7 @@ export function renderLogin(root, { onLogin }) {
   const pass = el('input', { id: 'password', type: 'password', class: 'ltr', autocomplete: 'current-password', required: true });
   const btn = el('button', { type: 'submit', class: 'primary' }, t.login);
   const form = el('form', { class: 'card login', novalidate: true },
-    el('h1', {}, t.appName),
+    el('div', { class: 'brand-mark' }, 'N'), el('h1', {}, t.appName), el('p', { class: 'muted' }, 'برای ورود، اطلاعات حساب خود را وارد کنید.'),
     el('label', { for: 'email' }, t.email), email,
     el('label', { for: 'password' }, t.password), pass,
     err,
@@ -18,7 +18,7 @@ export function renderLogin(root, { onLogin }) {
     err.textContent = '';
     if (!email.value.trim() || !pass.value) { err.textContent = 'ایمیل و رمز عبور را وارد کنید.'; return; }
     await withBusy(btn, async () => {
-      try { await onLogin(email.value, pass.value); } catch (e) { err.textContent = friendlyError(e); pass.value = ''; pass.focus(); }
+      try { await onLogin(email.value, pass.value); } catch (e) { console.error(e); err.textContent = friendlyError(e); pass.value = ''; pass.focus(); }
     });
   });
   root.append(form);

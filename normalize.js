@@ -21,3 +21,11 @@ export function normMobile(s) {
 }
 
 export const isMobile = (s) => /^09[0-9]{9}$/.test(normMobile(s));
+
+// ---- standardization used by forms AND imports
+export const digitsEn = toLatinDigits;
+// Arabic letters -> Persian (ي ى -> ی, ك -> ک) and tidy spaces. Digits are left alone (see digitsEn for numeric fields).
+export const arabicToPersian = (s) => String(s ?? '').replace(/[يى]/g, 'ی').replace(/ك/g, 'ک');
+export const faText = (s) => arabicToPersian(s).replace(/[ \t\u00a0]+/g, ' ').trim();
+// Header matching for imports: ignore case, spaces, ZWNJ, stars and punctuation.
+export const faKey = (s) => normFa(s).replace(/[\s*_\-.:()\u200c\u200f\u200e]/g, '');

@@ -34,7 +34,7 @@ async function pagedAll(table, select, order, refine = (x) => x) {
 }
 
 export const api = {
-  getMyProfile: (uid, opts) => run(sb.from('profiles').select('user_id,display_name,role,active').eq('user_id', uid).maybeSingle(), opts),
+  getMyProfile: (uid, opts) => run(sb.from('profiles').select('user_id,display_name,role,active,is_admin,avatar').eq('user_id', uid).maybeSingle(), opts),
 
   // ---- editable lists
   listRows: (table) => { assertList(table); return q(ordered(sb.from(table).select('*'), LISTS[table])); },
@@ -89,4 +89,21 @@ export const api = {
 
   // ---- backup: pages through a table 1000 rows at a time in a stable order
   exportPage: (table, columns, order, from) => q(ordered(sb.from(table).select(columns.join(',')), order).range(from, from + 999)),
+
+  // ---- per-user preferences, profile
+  getPrefs: () => q(sb.from('user_prefs').select('key,value')),
+  savePref: (key, value) => q(sb.from('user_prefs').upsert({ key, value }, { onConflict: 'user_id,key' })),
+  updateMyProfile: ({ name = null, avatar = null, clearAvatar = false }) => q(sb.rpc('rpc_update_my_profile', { p_name: name, p_avatar: avatar, p_clear_avatar: clearAvatar })),
+
+  // ---- person <-> account links (a person may belong to several accounts)
+  linkPerson: (accountId, personId) => q(sb.rpc('rpc_link_contact', { p_account: accountId, p_contact: personId, p_role: null, p_primary: false })),
+  unlinkPerson: (accountId, personId) => q(sb.from('account_contacts').update({ status: 'archived', is_primary: false }).eq('account_id', accountId).eq('contact_id', personId)),
+
+  // ---- all tasks (the table sorts / filters / pages them in the browser)
+  allTasks: () => pagedAll('v_tasks', '*', ['due_date', 'due_time']),
+
+  // ---- bulk writes for Excel import
+  bulkInsert: (table, rows, select = 'id') => { if (!BULK.includes(table)) throw new Error('invalid table ' + table); return q(sb.from(table).insert(rows).select(select)); },
+  bulkUpsertOpps: (rows) => q(sb.from('opportunities').upsert(rows, { onConflict: 'account_id,product_id' })),
 };
+const BULK = ['accounts', 'contacts', 'account_contacts', 'tasks', 'products', 'task_users', 'task_statuses', 'task_types', 'activity_fields'];

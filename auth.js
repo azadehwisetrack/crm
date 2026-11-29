@@ -1,4 +1,5 @@
 import { sb, api } from './api.js';
+import { loadPrefs, clearPrefs } from './prefs.js';
 import { t } from './i18n.js';
 
 export const state = { session: null, profile: null };
@@ -19,6 +20,7 @@ export async function init() {
   state.session = data.session;
   await loadProfile();
   if (state.session && !state.profile) { await sb.auth.signOut(); state.session = null; }
+  if (state.profile) await loadPrefs();
   // Do not call supabase APIs inside this callback (can deadlock); only record the sign-out.
   sb.auth.onAuthStateChange((event) => {
     if (event === 'SIGNED_OUT' && state.session) {
@@ -41,11 +43,23 @@ export async function login(email, password) {
     state.session = null;
     throw persian(t.noProfile);
   }
+  await loadPrefs();
   notify();
 }
 
 export async function logout() {
   await sb.auth.signOut();
-  state.session = null; state.profile = null;
+  state.session = null; state.profile = null; clearPrefs();
   notify();
+}
+
+export async function refreshProfile() { await loadProfile(); notify(); }
+
+// Verifies the current password first, then sets the new one.
+export async function changePassword(current, next) {
+  const email = state.session?.user?.email;
+  const chk = await sb.auth.signInWithPassword({ email, password: current });
+  if (chk.error) throw persian('رمز فعلی درست نیست.');
+  const r = await sb.auth.updatePassword(next);
+  if (r.error) throw persian('رمز جدید پذیرفته نشد: ' + (r.error.message || ''));
 }

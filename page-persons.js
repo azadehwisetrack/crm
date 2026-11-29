@@ -1,41 +1,30 @@
-import { el, clear, toastError, pager } from './ui.js';
+import { el, toastError } from './ui.js';
+import { icon } from './icons.js';
 import { api } from './api.js';
-import { normFa } from './normalize.js';
+import { dataTable } from './datatable.js';
+import { phoneCell } from './phone.js';
 import { openPersonDialog } from './dlg-person.js';
-
-const SIZE = 50;
-const th = (...h) => el('thead', {}, el('tr', {}, h.map((x) => el('th', {}, x))));
+import { openImportDialog } from './import-dialog.js';
 
 export async function renderPersons(view) {
-  const holder = el('div');
-  const filter = el('input', { type: 'search', placeholder: 'جستجو در اشخاص…', 'aria-label': 'جستجو' });
-  const add = el('button', { type: 'button', class: 'primary' }, '+ شخص جدید');
-  view.append(el('div', { class: 'card' }, el('div', { class: 'row' }, el('h1', {}, 'اشخاص'), add), el('div', { class: 'filter-bar top-gap' }, filter), holder));
-  let all = [], page = 0;
-  const accountOf = (p) => (p.account_contacts || []).filter((l) => l.status === 'active' && l.accounts).map((l) => l.accounts);
-
-  function draw() {
-    const needle = normFa(filter.value);
-    const rows = needle ? all.filter((p) => normFa([p.first_name, p.last_name, p.mobile, p.job_title, ...accountOf(p).map((a) => a.name)].filter(Boolean).join(' ')).includes(needle)) : all;
-    clear(holder);
-    if (!rows.length) { holder.append(el('p', { class: 'muted' }, all.length ? 'موردی پیدا نشد.' : 'هنوز شخصی تعریف نشده است.')); return; }
-    holder.append(el('div', { class: 'table-wrap' }, el('table', {}, th('نام', 'نام خانوادگی', 'شماره موبایل', 'عنوان شغلی', 'اکانت', ''),
-      el('tbody', {}, rows.slice(page * SIZE, page * SIZE + SIZE).map((p) => {
-        const edit = el('button', { type: 'button', class: 'small-btn' }, 'ویرایش');
-        edit.addEventListener('click', () => openPersonDialog({ person: p, onSaved: load }));
-        return el('tr', {}, el('td', {}, p.first_name || '—'), el('td', {}, p.last_name),
-          el('td', {}, p.mobile ? el('a', { href: 'tel:' + p.mobile, class: 'ltr' }, p.mobile) : '—'), el('td', {}, p.job_title || '—'),
-          el('td', {}, accountOf(p).length ? accountOf(p).map((a, i) => [i ? '، ' : '', el('a', { href: '#/account/' + a.id }, a.name)]) : '—'), el('td', {}, edit));
-      })))));
-    const pg = pager(rows.length, page, SIZE, (n) => { page = n; draw(); });
-    if (pg) holder.append(pg);
-  }
-  async function load() {
-    try { all = await api.persons(); } catch (e) { toastError(e); clear(holder); holder.append(el('p', { class: 'error' }, 'بارگذاری اشخاص ناموفق بود.')); return; }
-    draw();
-  }
-  filter.addEventListener('input', () => { page = 0; draw(); });
+  const add = el('button', { type: 'button', class: 'btn primary' }, icon('plus', 17), el('span', { class: 'btn-label' }, 'شخص جدید'));
+  const accountsOf = (p) => (p.account_contacts || []).filter((l) => l.status === 'active' && l.accounts).map((l) => l.accounts);
+  const t = dataTable({
+    id: 'persons', title: 'اشخاص', defaultSort: { key: 'last', dir: 'asc' }, emptyText: 'هنوز شخصی تعریف نشده است.', actions: [add],
+    onImport: () => openImportDialog('persons', { onDone: load }),
+    columns: [
+      { key: 'first', title: 'نام', width: 130, value: (p) => p.first_name },
+      { key: 'last', title: 'نام خانوادگی', width: 160, value: (p) => p.last_name },
+      { key: 'mobile', title: 'شماره موبایل', width: 150, value: (p) => p.mobile, render: (p) => phoneCell(p.mobile) },
+      { key: 'job', title: 'عنوان شغلی', width: 150, value: (p) => p.job_title },
+      { key: 'accounts', title: 'اکانت', width: 240, value: (p) => accountsOf(p).map((a) => a.name).join('، '),
+        render: (p) => { const a = accountsOf(p); return a.length ? a.map((x, i) => [i ? '، ' : '', el('a', { href: '#/account/' + x.id }, x.name)]) : '—'; } },
+      { key: 'edit', title: '', width: 70, noSort: true, noFilter: true, noExport: true, value: () => '',
+        render: (p) => { const b = el('button', { type: 'button', class: 'icon-btn', title: 'ویرایش', 'aria-label': 'ویرایش شخص' }, icon('edit', 16)); b.addEventListener('click', () => openPersonDialog({ person: p, onSaved: load })); return b; } },
+    ],
+  });
+  view.append(el('div', { class: 'page-head' }, el('h1', {}, 'اشخاص')), el('div', { class: 'card flush' }, t.root));
   add.addEventListener('click', () => openPersonDialog({ onSaved: load }));
-  holder.append(el('p', { class: 'muted' }, 'در حال بارگذاری…'));
+  async function load() { try { t.setRows(await api.persons()); } catch (e) { toastError(e); } }
   await load();
 }

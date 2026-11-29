@@ -4,6 +4,7 @@ import { loadLists, getAccounts } from './lists.js';
 import { field, selectEl, dateField, timeField, wireForm } from './fields.js';
 import { accountPicker } from './account-picker.js';
 import { todayTehran, formatTime } from './jalali.js';
+import { faText } from './normalize.js';
 
 const personLabel = (p) => [[p.first_name, p.last_name].filter(Boolean).join(' '), p.mobile].filter(Boolean).join(' · ');
 
@@ -53,7 +54,7 @@ export async function openTaskDialog({ task = null, account = null, onSaved }) {
     if (!d.ok) { date.input.focus(); return; }
     if (!tm.ok) { time.input.focus(); return; }
     const num = (v) => (v ? Number(v) : null);
-    const row = { account_id: accId, person_id: personSel.value || null, description: desc.value.trim() || null, due_date: d.iso, due_time: tm.text,
+    const row = { account_id: accId, person_id: personSel.value || null, description: faText(desc.value) || null, due_date: d.iso, due_time: tm.text,
       type_id: num(typeSel.value), user_id: num(userSel.value), status_id: num(statusSel.value) };
     if (edit) await api.updateTask(task.id, row); else await api.createTask(row);
     close();

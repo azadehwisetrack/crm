@@ -171,3 +171,15 @@ export function parseTimeInput(input) {
   if (h > 23 || mi > 59) return { ok: false, error: 'ساعت نامعتبر است. نمونه: 9 یا 9:25 یا 1430' };
   return { ok: true, text: `${pad(h)}:${pad(mi)}` };
 }
+
+// ---- helpers for the calendar popup and imports
+export const MONTHS = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];
+export const WEEK_SHORT = ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج']; // Saturday first
+export const todayJalali = () => toJalali(new Date());
+export function jalaliMonthInfo(y, m) {
+  const days = m <= 6 ? 31 : m <= 11 ? 30 : (toGregorian(y, 12, 30) ? 30 : 29);
+  const dow = noon(toGregorian(y, m, 1)).getUTCDay(); // 0 = Sunday
+  return { days, offset: (dow + 1) % 7 };          // offset 0 = the month starts on Saturday
+}
+export const excelSerialToIso = (n) => new Date(Date.UTC(1899, 11, 30) + Math.floor(n) * DAY).toISOString().slice(0, 10);
+export const excelFractionToTime = (n) => { const mins = Math.round((n - Math.floor(n)) * 1440) % 1440; return `${pad(Math.floor(mins / 60))}:${pad(mins % 60)}`; };

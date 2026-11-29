@@ -1,5 +1,5 @@
 export const t = {
-  appName: 'CRM داروخانه‌ها',
+  appName: 'CRM نوآوران شریف',
   login: 'ورود', email: 'ایمیل', password: 'رمز عبور', logout: 'خروج',
   loginFailed: 'ایمیل یا رمز عبور درست نیست.',
   noProfile: 'این حساب فعال نیست یا هنوز دسترسی برایش تعریف نشده است. با مدیر تماس بگیرید.',
@@ -12,7 +12,7 @@ export const t = {
   unexpected: 'خطای غیرمنتظره رخ داد.',
 };
 
-export const NAV = [['/dashboard', 'داشبورد'], ['/accounts', 'اکانت‌ها'], ['/persons', 'اشخاص'], ['/tasks', 'کارها'], ['/settings', 'تنظیمات']];
+export const NAV = [['/dashboard', 'داشبورد', 'dashboard'], ['/accounts', 'اکانت‌ها', 'building'], ['/persons', 'اشخاص', 'users'], ['/tasks', 'کارها', 'tasks'], ['/settings', 'تنظیمات', 'gear', true]]; // [path, label, icon, adminOnly]
 
 // Sales status of a product on an account (stored in opportunities.stage).
 export const STAGE_LABELS = { New: 'بالقوه', 'In progress': 'در جریان', Won: 'پیروزی', Lost: 'شکست', Pending: 'در انتظار' };

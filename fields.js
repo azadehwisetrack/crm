@@ -1,5 +1,7 @@
 import { el, friendlyError } from './ui.js';
+import { icon } from './icons.js';
 import { formatDate, parseDateInput, parseTimeInput } from './jalali.js';
+import { attachDatePicker } from './calendar.js';
 
 let uid = 0;
 export function field(labelText, input, hintText = '') {
@@ -20,11 +22,15 @@ function setHint(f, text, isError) {
   f.input.classList.toggle('invalid', !!isError);
 }
 
-// Jalali date input. value() -> {ok, iso|null, text}. Accepts 1405/08/12, 14050812, 1405812, t, Persian digits.
+// Jalali date input with a calendar popup. value() -> {ok, iso|null, text}.
+// Accepts 1405/08/12, 14050812, 1405812, t (today), Persian or English digits.
 export function dateField(labelText, { iso = null, required = false } = {}) {
-  const input = el('input', { type: 'text', class: 'ltr', autocomplete: 'off', placeholder: '1405/08/12 یا t' });
+  const input = el('input', { type: 'text', class: 'ltr', autocomplete: 'off', placeholder: '1405/08/12', 'data-kind': 'num', 'aria-haspopup': 'dialog' });
   if (iso) input.value = formatDate(iso);
   const f = field(labelText, input);
+  const wrap = el('div', { class: 'date-wrap' }, input, icon('calendar', 16));
+  f.root.replaceChildren(f.root.childNodes[0], wrap, f.hint);
+  attachDatePicker(input);
   function check() {
     const v = input.value.trim();
     if (!v) {
@@ -41,10 +47,13 @@ export function dateField(labelText, { iso = null, required = false } = {}) {
   return { root: f.root, input, value: check };
 }
 
-// Time input: 9, 9:25, 925, 1430, ۹.۲۵ -> HH:MM
+// Time input: click selects everything; 9, 930, 9.30, 9:30 (any digits) become 09:30 when you leave the field.
 export function timeField(labelText, def = '10:00') {
-  const input = el('input', { type: 'text', class: 'ltr', autocomplete: 'off', value: def, placeholder: '10:00' });
+  const input = el('input', { type: 'text', class: 'ltr', autocomplete: 'off', value: def, placeholder: '10:00', 'data-kind': 'num' });
   const f = field(labelText, input);
+  let justFocused = false;
+  input.addEventListener('focus', () => { justFocused = true; setTimeout(() => input.select(), 0); });
+  input.addEventListener('mouseup', (e) => { if (justFocused) { e.preventDefault(); justFocused = false; } });
   function check() {
     const r = parseTimeInput(input.value);
     if (!r.ok) { setHint(f, r.error, true); return { ok: false }; }

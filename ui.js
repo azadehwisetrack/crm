@@ -1,4 +1,5 @@
 import { t } from './i18n.js';
+import { digitsEn, arabicToPersian } from './normalize.js';
 
 // DOM helper. Text is ALWAYS inserted as text nodes (never innerHTML) so user data cannot inject markup.
 export function el(tag, attrs = {}, ...kids) {
@@ -97,4 +98,21 @@ export function pager(total, page, size, go) {
   prev.addEventListener('click', () => go(page - 1));
   next.addEventListener('click', () => go(page + 1));
   return el('div', { class: 'actions top-gap' }, prev, el('span', { class: 'muted' }, `صفحه ${page + 1} از ${pages} (${total} مورد)`), next);
+}
+
+// Standardizes typing everywhere: Arabic ي/ك become Persian ی/ک; fields marked data-kind="num" also get English digits.
+export function installInputNormalizer() {
+  document.addEventListener('input', (e) => {
+    const t = e.target;
+    const tag = String(t?.tagName || '').toLowerCase();
+    if ((tag !== 'input' && tag !== 'textarea') || ['password', 'email', 'file', 'checkbox', 'radio'].includes(t.type)) return;
+    const v = String(t.value ?? '');
+    let nv = t.getAttribute('data-kind') === 'num' ? digitsEn(v) : v;
+    nv = arabicToPersian(nv);
+    if (nv !== v) {
+      const a = t.selectionStart, b = t.selectionEnd;
+      t.value = nv;
+      try { t.setSelectionRange(a, b); } catch { /* not supported for this input type */ }
+    }
+  }, true);
 }

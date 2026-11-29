@@ -3,7 +3,8 @@ import { api } from './api.js';
 import { loadLists, resetAccounts } from './lists.js';
 import { field, selectEl, wireForm } from './fields.js';
 
-const clean = (s) => { const v = String(s ?? '').replace(/\s+/g, ' ').trim(); return v || null; };
+import { faText } from './normalize.js';
+const clean = (s) => faText(s) || null;
 
 // Create / edit an account. Only the title is required.
 export async function openAccountDialog({ account = null, onSaved }) {
@@ -12,6 +13,7 @@ export async function openAccountDialog({ account = null, onSaved }) {
   const a = account || {};
   const inp = (v, cls) => el('input', { type: 'text', autocomplete: 'off', value: v || '', class: cls });
   const title = inp(a.name), phone = inp(a.landline, 'ltr'), city = inp(a.city), district = inp(a.district), address = inp(a.address);
+  phone.setAttribute('data-kind', 'num');
   const fieldSel = selectEl([{ value: '', label: '— انتخاب نشده —' }, ...lists.fields.map((f) => ({ value: f.id, label: f.name }))], a.field_id ?? '');
 
   const err = el('div', { class: 'form-error error', role: 'alert' });

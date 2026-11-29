@@ -76,6 +76,16 @@ class Auth {
     if (s) { try { await this._post('logout?scope=local', {}, s.access_token); } catch { /* already signed out locally */ } }
     return { error: null };
   }
+  // Change the password of the signed-in user (GoTrue: PUT /auth/v1/user).
+  async updatePassword(password) {
+    try {
+      const token = await this.token();
+      if (!token) return { error: new Error('نشست منقضی شده است. دوباره وارد شوید.') };
+      const res = await fetch(`${this.url}/auth/v1/user`, { method: 'PUT', headers: { apikey: this.key, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ password }) });
+      const text = await res.text(); let json = null; try { json = text ? JSON.parse(text) : null; } catch { json = null; }
+      return res.ok ? { error: null } : { error: this._error(res, json) };
+    } catch (e) { return { error: e }; }
+  }
   onAuthStateChange(cb) {
     this.listeners.add(cb);
     return { data: { subscription: { unsubscribe: () => this.listeners.delete(cb) } } };
