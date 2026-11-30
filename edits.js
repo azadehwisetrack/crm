@@ -1,0 +1,48 @@
+import { api } from './api.js';
+import { resetAccounts } from './lists.js';
+import { faText, normMobile, isMobile } from './normalize.js';
+
+// Inline-edit definitions for table cells (used by the accounts and persons tables).
+const clean = (s) => faText(s) || null;
+const fail = (msg) => Object.assign(new Error(msg), { userMessage: msg });
+
+// Account text field: name (required), landline, city, district, address.
+export const accountEdit = (field, { required = false, type = 'text', num = false } = {}) => ({
+  type, required, num,
+  getValue: (a) => a[field] || '',
+  save: async (a, v) => {
+    const value = clean(v);
+    try { await api.updateAccount(a.id, { [field]: value }); }
+    catch (e) { if (e.code === '23505') throw fail('اکانت فعالی با این عنوان وجود دارد.'); throw e; }
+    if (field === 'name') resetAccounts();
+    return { [field]: value };
+  },
+});
+
+export const accountFieldEdit = (fields) => ({
+  type: 'select',
+  options: () => [{ value: '', label: '— انتخاب نشده —' }, ...fields.map((f) => ({ value: f.id, label: f.name }))],
+  getValue: (a) => a.field_id ?? '',
+  save: async (a, v) => {
+    const id = v ? Number(v) : null;
+    await api.updateAccount(a.id, { field_id: id });
+    const f = fields.find((x) => x.id === id);
+    return { field_id: id, activity_fields: f ? { name: f.name } : null };
+  },
+});
+
+// Person text field: first_name, last_name (required), job_title, mobile (validated).
+export const personEdit = (field, { required = false } = {}) => ({
+  type: 'text', required, num: field === 'mobile',
+  getValue: (p) => p[field] || '',
+  save: async (p, v) => {
+    let value = clean(v);
+    if (field === 'mobile') {
+      value = normMobile(v) || null;
+      if (value && !isMobile(value)) throw fail('شمارهٔ موبایل معتبر نیست (مثال: 09123456789).');
+    }
+    try { await api.updatePerson(p.id, { [field]: value }); }
+    catch (e) { if (e.code === '23505') throw fail('این شماره موبایل قبلاً برای شخص دیگری ثبت شده است.'); throw e; }
+    return { [field]: value };
+  },
+});

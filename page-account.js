@@ -6,6 +6,7 @@ import { STAGE_LABELS, STAGE_CHOICES } from './i18n.js';
 import { dataTable } from './datatable.js';
 import { phoneCell } from './phone.js';
 import { taskColumns, taskRowClass } from './tasks-ui.js';
+import { personEdit } from './edits.js';
 import { openAccountDialog } from './dlg-account.js';
 import { openPersonDialog } from './dlg-person.js';
 import { openAddPersonDialog } from './dlg-account-person.js';
@@ -40,8 +41,8 @@ export async function renderAccount(view, { params }) {
     const pt = dataTable({
       id: 'account-persons', title: 'اشخاص ' + account.name, rows: persons, actions: [addP], emptyText: 'شخصی برای این اکانت ثبت نشده است.',
       columns: [
-        { key: 'first', title: 'نام', width: 130, value: (p) => p.first_name }, { key: 'last', title: 'نام خانوادگی', width: 160, value: (p) => p.last_name },
-        { key: 'mobile', title: 'موبایل', width: 150, value: (p) => p.mobile, render: (p) => phoneCell(p.mobile) }, { key: 'job', title: 'عنوان شغلی', width: 150, value: (p) => p.job_title },
+        { key: 'first', title: 'نام', width: 130, value: (p) => p.first_name, edit: personEdit('first_name') }, { key: 'last', title: 'نام خانوادگی', width: 160, value: (p) => p.last_name, edit: personEdit('last_name', { required: true }) },
+        { key: 'mobile', title: 'موبایل', width: 150, value: (p) => p.mobile, render: (p) => phoneCell(p.mobile), edit: personEdit('mobile') }, { key: 'job', title: 'عنوان شغلی', width: 150, value: (p) => p.job_title, edit: personEdit('job_title') },
         { key: 'act', title: '', width: 90, noSort: true, noFilter: true, noExport: true, value: () => '',
           render: (p) => el('span', { class: 'row-actions' }, ibtn('edit', 'ویرایش', () => openPersonDialog({ person: p, account, onSaved: load })),
             ibtn('x', 'جدا کردن از این اکانت', async () => { if (!window.confirm('این شخص از اکانت جدا شود؟ (خود شخص حذف نمی‌شود.)')) return; try { await api.unlinkPerson(account.id, p.id); toast('شخص از اکانت جدا شد.', 'ok'); load(); } catch (e) { toast(friendlyError(e), 'error'); } })) },
@@ -77,7 +78,7 @@ export async function renderAccount(view, { params }) {
     addT.addEventListener('click', () => openTaskDialog({ account, onSaved: load }));
     const tt = dataTable({
       id: 'account-tasks', title: 'کارهای ' + account.name, rows: tasks, actions: [addT], emptyText: 'کاری برای این اکانت ثبت نشده است.', defaultSort: { key: 'date', dir: 'desc' }, rowClass: taskRowClass(),
-      columns: taskColumns({ statuses: lists.statuses, omit: ['account', 'district'], onChanged: load, onEdit: (r) => openTaskDialog({ task: r, onSaved: load }) }),
+      columns: taskColumns({ statuses: lists.statuses, lists, omit: ['account', 'district'], onSaved: load }),
     });
     view.append(el('div', { class: 'card flush' }, el('h2', { class: 'card-title' }, 'کارها'), tt.root));
   }
