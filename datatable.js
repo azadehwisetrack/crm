@@ -18,7 +18,9 @@ import { attachDatePicker } from './calendar.js';
 // chip: { key, label, cls?, test(row) }
 const NUM_W = 52;
 const EMPTY = '(خالی)';
-const cmpText = (a, b) => (a === '' ? 1 : b === '' ? -1 : String(a).localeCompare(String(b), 'fa', { numeric: true }));
+const COLL = new Intl.Collator('fa');
+const COLL_NUM = new Intl.Collator('fa', { numeric: true });
+const cmpText = (a, b) => (a === '' ? 1 : b === '' ? -1 : COLL_NUM.compare(String(a), String(b)));
 
 export function dataTable({ id, title = '', columns, rows = [], actions = [], onImport = null, onRowClick = null, rowClass = null, chips = [], emptyText = 'موردی وجود ندارد.', defaultSort = null, exportName = null }) {
   let data = rows, page = 0;
@@ -42,26 +44,36 @@ export function dataTable({ id, title = '', columns, rows = [], actions = [], on
   const visible = () => { const h = new Set(P().hidden ?? defaultHidden()); return orderedKeys().filter((k) => !h.has(k)).map((k) => byKey.get(k)); };
   const widthOf = (c) => (P().widths || {})[c.key] || c.width || 150;
 
+  // Normalised text of a whole row, computed once per row (quick search just does includes() on it).
+  const rowText = new WeakMap();
+  const searchKey = (r) => { let k = rowText.get(r); if (k === undefined) { k = normFa(columns.map((c) => txt(c, r)).join(' ')); rowText.set(r, k); } return k; };
+  let memo = null;                                   // filtered + sorted rows, reused when only the page changes
+  const dirty = () => { memo = null; };
+
   // Does a row pass the quick search, the chip and every column filter (except the column `skipKey`)?
-  function passes(r, skipKey = null) {
-    const q = normFa(quick);
-    if (q && !columns.some((c) => normFa(txt(c, r)).includes(q))) return false;
+  function passes(r, skipKey = null, qn = normFa(quick)) {
+    if (qn && !searchKey(r).includes(qn)) return false;
     for (const k of Object.keys(colSel)) if (k !== skipKey && !colSel[k].has(txt(byKey.get(k), r))) return false;
     if (chipKey) { const ch = chips.find((x) => x.key === chipKey); if (ch && !ch.test(r)) return false; }
     return true;
   }
 
   function processed() {
-    let out = data.filter((r) => passes(r));
+    if (memo) return memo;
+    const qn = normFa(quick);
+    let out = data.filter((r) => passes(r, null, qn));
     if (sort && byKey.has(sort.key)) {
       const c = byKey.get(sort.key), dir = sort.dir === 'desc' ? -1 : 1;
-      out = [...out].sort((a, b) => {
-        const x = val(c, a), y = val(c, b), nx = x == null || x === '', ny = y == null || y === '';
+      const keyed = out.map((r) => ({ r, v: val(c, r) }));      // value computed once per row, not once per comparison
+      keyed.sort((a, b) => {
+        const x = a.v, y = b.v, nx = x == null || x === '', ny = y == null || y === '';
         if (nx || ny) return nx && ny ? 0 : nx ? 1 : -1;
         if (typeof x === 'number' && typeof y === 'number') return (x - y) * dir;
-        return String(x).localeCompare(String(y), 'fa') * dir;
+        return COLL.compare(String(x), String(y)) * dir;
       });
+      out = keyed.map((k) => k.r);
     }
+    memo = out;
     return out;
   }
 
@@ -79,7 +91,8 @@ export function dataTable({ id, title = '', columns, rows = [], actions = [], on
     if (pop && pop.dataset.col === c.key) { closePop(); return; }
     closePop();
     const counts = new Map();
-    for (const r of data) if (passes(r, c.key)) { const v = txt(c, r); counts.set(v, (counts.get(v) || 0) + 1); }
+    const qn = normFa(quick);
+    for (const r of data) if (passes(r, c.key, qn)) { const v = txt(c, r); counts.set(v, (counts.get(v) || 0) + 1); }
     const values = [...counts.keys()].sort(cmpText);
     const cur = colSel[c.key];
     const checked = new Set(cur ? values.filter((v) => cur.has(v)) : values);
@@ -110,7 +123,7 @@ export function dataTable({ id, title = '', columns, rows = [], actions = [], on
     allCb.addEventListener('change', () => { for (const v of shown()) { if (allCb.checked) checked.add(v); else checked.delete(v); } drawList(); });
     const apply = (clearIt) => {
       if (clearIt || checked.size === values.length) delete colSel[c.key]; else colSel[c.key] = new Set(checked);
-      saveFilters(); page = 0; closePop(); drawHead(); drawBody();
+      saveFilters(); page = 0; dirty(); closePop(); drawHead(); drawBody();
     };
     okBtn.addEventListener('click', () => apply(false));
     const clr = el('button', { type: 'button' }, 'پاک کردن فیلتر');
@@ -150,7 +163,7 @@ export function dataTable({ id, title = '', columns, rows = [], actions = [], on
       else {
         const b = el('button', { type: 'button', class: 'th-btn', title: 'مرتب‌سازی' }, el('span', {}, c.title),
           icon(sort && sort.key === c.key ? (sort.dir === 'asc' ? 'up' : 'down') : 'sort', 14));
-        b.addEventListener('click', () => { sort = sort && sort.key === c.key ? { key: c.key, dir: sort.dir === 'asc' ? 'desc' : 'asc' } : { key: c.key, dir: 'asc' }; save({ sort }); page = 0; drawHead(); drawBody(); });
+        b.addEventListener('click', () => { sort = sort && sort.key === c.key ? { key: c.key, dir: sort.dir === 'asc' ? 'desc' : 'asc' } : { key: c.key, dir: 'asc' }; save({ sort }); page = 0; dirty(); drawHead(); drawBody(); });
         th.append(b);
       }
       if (!c.noFilter) {
@@ -177,13 +190,15 @@ export function dataTable({ id, title = '', columns, rows = [], actions = [], on
   function fillCell(td, c, r) {
     clear(td);
     const content = c.render ? c.render(r, rowCtx(r)) : txt(c, r);
-    td.append(content === '' || content == null ? '—' : content);
+    const parts = [content].flat(Infinity).filter((x) => x !== '' && x != null && x !== false);
+    td.append(...(parts.length ? parts : ['—']));
   }
   function applyRowClass(tr, r) {
     tr.className = [rowClass ? rowClass(r) : '', onRowClick ? 'clickable' : ''].filter(Boolean).join(' ');
   }
   // Re-renders one row in place after an edit (cells that are currently being edited are left alone).
   function refreshRow(r) {
+    rowText.delete(r);
     const tr = trOf.get(r);
     if (!tr) return;
     const cols = visible();
@@ -231,7 +246,7 @@ export function dataTable({ id, title = '', columns, rows = [], actions = [], on
       const n = data.reduce((s, r) => s + (ch.test(r) ? 1 : 0), 0);
       const on = chipKey === ch.key;
       const b = el('button', { type: 'button', class: ['lg', 'lg-btn', ch.cls, on ? 'on' : ''].filter(Boolean).join(' '), 'aria-pressed': String(on), title: on ? 'برای نمایش همه دوباره کلیک کنید' : 'فقط همین‌ها را نشان بده' }, ch.label, el('b', { class: 'chip-n' }, String(n)));
-      b.addEventListener('click', () => { chipKey = on ? null : ch.key; page = 0; saveFilters(); drawBody(); });
+      b.addEventListener('click', () => { chipKey = on ? null : ch.key; page = 0; saveFilters(); dirty(); drawBody(); });
       chipBar.append(b);
     }
   }
@@ -373,7 +388,7 @@ export function dataTable({ id, title = '', columns, rows = [], actions = [], on
   function clearAllFilters() {
     for (const k of Object.keys(colSel)) delete colSel[k];
     quick = ''; chipKey = null; search.value = ''; page = 0;
-    saveFilters(); drawHead(); drawBody();
+    saveFilters(); dirty(); drawHead(); drawBody();
   }
 
   function openGear() {
@@ -398,7 +413,7 @@ export function dataTable({ id, title = '', columns, rows = [], actions = [], on
     reset.addEventListener('click', () => {
       setPref(prefKey, {}); sort = defaultSort; quick = ''; chipKey = null; search.value = '';
       for (const k of Object.keys(colSel)) delete colSel[k];
-      page = 0; drawList(); drawHead(); drawBody(); toast('تنظیمات جدول بازنشانی شد.', 'ok');
+      page = 0; dirty(); drawList(); drawHead(); drawBody(); toast('تنظیمات جدول بازنشانی شد.', 'ok');
     });
     const body = el('div', { class: 'dform' },
       el('p', { class: 'muted small' }, 'این تنظیمات (و مرتب‌سازی و فیلترها) فقط برای شما ذخیره می‌شود و روی بقیه کاربران اثری ندارد. عرض ستون‌ها را با کشیدن لبهٔ سرستون عوض کنید.'),
@@ -411,7 +426,8 @@ export function dataTable({ id, title = '', columns, rows = [], actions = [], on
   const tbtn = (name, label, fn, cls = 'btn ghost') => { const b = el('button', { type: 'button', class: cls, title: label, 'aria-label': label }, icon(name, 17), el('span', { class: 'btn-label' }, label)); b.addEventListener('click', fn); return b; };
   const search = el('input', { type: 'search', placeholder: 'جستجو در جدول…', 'aria-label': 'جستجو در جدول' });
   search.value = quick;
-  search.addEventListener('input', () => { quick = search.value; page = 0; saveFilters(); drawBody(); });
+  let searchTimer = null;
+  search.addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => { quick = search.value; page = 0; saveFilters(); dirty(); drawBody(); }, 180); });
   const countEl = el('span', { class: 'dt-count' });
   const clearBtn = el('button', { type: 'button', class: 'btn ghost dt-clear', title: 'برداشتن همهٔ فیلترها و جستجو' }, icon('x', 15), el('span', { class: 'btn-label' }, 'پاک کردن فیلترها'));
   clearBtn.addEventListener('click', clearAllFilters);
@@ -420,5 +436,5 @@ export function dataTable({ id, title = '', columns, rows = [], actions = [], on
     el('div', { class: 'dt-tools' }, ...actions, onImport ? tbtn('upload', 'ورود از اکسل', onImport) : null, tbtn('download', 'خروجی اکسل', exportXlsx), tbtn('gear', 'تنظیمات جدول', openGear)));
   const root = el('div', { class: 'dt-root' }, chipBar, toolbar, el('div', { class: 'table-wrap' }, table), foot);
   drawHead(); drawBody();
-  return { root, setRows(r) { data = r; drawBody(); }, refresh() { drawHead(); drawBody(); }, getRows: processed };
+  return { root, setRows(r) { data = r; dirty(); drawBody(); }, refresh() { dirty(); drawHead(); drawBody(); }, getRows: processed };
 }

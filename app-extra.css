@@ -69,3 +69,12 @@
 .plan-date { width: 150px; padding-right: 2rem; cursor: pointer; }
 .plan-head { display: flex; justify-content: space-between; align-items: center; gap: .5rem; flex-wrap: wrap; }
 .plan-text { width: 100%; min-height: 300px; line-height: 1.95; white-space: pre-wrap; resize: vertical; font-size: .95rem; }
+
+/* ---- full-width pages: app.css limited #view to 1280px, which forced sideways scrolling in wide tables */
+#view { max-width: none; }
+
+/* ---- tables use the full page width (no 1280px cap) */
+#view, main#view, .main-col > main { max-width: none !important; width: 100%; }
+.dt { min-width: 100%; }
+.dlg-sub { font-size: 1rem; margin: 0 0 .5rem; }
+.dlg-sep { border: 0; border-top: 1px solid var(--border); margin: 1rem 0; }

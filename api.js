@@ -17,20 +17,37 @@ export async function run(query, { quiet = false } = {}) {
 }
 const q = (query) => run(query, { quiet: true });
 
+// Reads of the big lists (accounts, persons, tasks) are kept in memory for 30 seconds so moving between pages is instant.
+// Every write clears the cache, so you always see your own changes immediately.
+const CACHE_MS = 30000;
+const cache = new Map();
+const cached = (key, fn) => {
+  const c = cache.get(key);
+  if (c && Date.now() - c.t < CACHE_MS) return c.p;
+  const p = fn().catch((e) => { cache.delete(key); throw e; });
+  cache.set(key, { t: Date.now(), p });
+  return p;
+};
+const bust = (r) => { cache.clear(); return r; };
+const w = (query) => q(query).then(bust);   // a write
+
 export const PAGE = 50;
 // Editable lists (settings) and how they are ordered.
 export const LISTS = { task_users: ['name', 'id'], task_statuses: ['sort', 'id'], task_types: ['sort', 'id'], products: ['id'], activity_fields: ['name', 'id'] };
 const ordered = (query, cols) => cols.reduce((x, c) => x.order(c), query);
 const assertList = (table) => { if (!LISTS[table]) throw new Error('invalid list ' + table); };
 
-// PostgREST returns at most 1000 rows per request: page through them.
+// PostgREST returns at most 1000 rows per request. The first request also returns the total count,
+// then all remaining pages are fetched in parallel (much faster than one page after another).
 async function pagedAll(table, select, order, refine = (x) => x) {
-  const out = [];
-  for (let from = 0; ; from += 1000) {
-    const rows = await q(refine(ordered(sb.from(table).select(select), order)).range(from, from + 999));
-    out.push(...rows);
-    if (rows.length < 1000) return out;
-  }
+  const page = (from, opts) => refine(ordered(sb.from(table).select(select, opts), order)).range(from, from + 999);
+  const { data, count, error } = await page(0, { count: 'exact' });
+  if (error) throw error;
+  if (!count || data.length >= count) return data;
+  const starts = [];
+  for (let from = 1000; from < count; from += 1000) starts.push(from);
+  const rest = await Promise.all(starts.map((from) => q(page(from, {}))));
+  return data.concat(...rest);
 }
 
 export const api = {
@@ -38,39 +55,39 @@ export const api = {
 
   // ---- editable lists
   listRows: (table) => { assertList(table); return q(ordered(sb.from(table).select('*'), LISTS[table])); },
-  addRow: (table, row) => { assertList(table); return q(sb.from(table).insert(row).select().single()); },
-  updateRow: (table, id, patch) => { assertList(table); return q(sb.from(table).update(patch).eq('id', id).select().single()); },
+  addRow: (table, row) => { assertList(table); return w(sb.from(table).insert(row).select().single()); },
+  updateRow: (table, id, patch) => { assertList(table); return w(sb.from(table).update(patch).eq('id', id).select().single()); },
   deleteRow: async (table, id) => {
     assertList(table);
-    const rows = await q(sb.from(table).delete().eq('id', id).select());
+    const rows = await w(sb.from(table).delete().eq('id', id).select());
     if (!rows || !rows.length) throw Object.assign(new Error('x'), { userMessage: 'حذف انجام نشد.' });
   },
 
   // ---- accounts
-  accounts: () => pagedAll('accounts', 'id,code,name,landline,city,district,address,field_id,status,activity_fields(name)', ['name']),
-  accountNames: () => pagedAll('accounts', 'id,name', ['name'], (x) => x.eq('status', 'active')),
+  accounts: () => cached('accounts', () => pagedAll('accounts', 'id,code,name,landline,city,district,address,field_id,status,activity_fields(name)', ['name', 'id'])),
+  accountNames: () => cached('accountNames', () => pagedAll('accounts', 'id,name', ['name', 'id'], (x) => x.eq('status', 'active'))),
   account: (id) => q(sb.from('accounts').select('*,activity_fields(name)').eq('id', id).maybeSingle()),
-  createAccount: (row) => q(sb.from('accounts').insert(row).select().single()),
-  updateAccount: (id, patch) => q(sb.from('accounts').update(patch).eq('id', id).select().single()),
+  createAccount: (row) => w(sb.from('accounts').insert(row).select().single()),
+  updateAccount: (id, patch) => w(sb.from('accounts').update(patch).eq('id', id).select().single()),
 
   // ---- persons (contacts)
-  persons: () => pagedAll('contacts', 'id,first_name,last_name,mobile,job_title,account_contacts(status,accounts(id,name))', ['last_name', 'first_name']),
+  persons: () => cached('persons', () => pagedAll('contacts', 'id,first_name,last_name,mobile,job_title,account_contacts(status,accounts(id,name))', ['last_name', 'first_name', 'id'])),
   accountPersons: async (accountId) => {
     const rows = await q(sb.from('account_contacts').select('contacts(id,first_name,last_name,mobile,job_title)').eq('account_id', accountId).eq('status', 'active'));
     return rows.map((r) => r.contacts).filter(Boolean).sort((a, b) => String(a.last_name).localeCompare(String(b.last_name), 'fa'));
   },
-  createPerson: (row) => q(sb.from('contacts').insert(row).select('id').single()),
-  updatePerson: (id, patch) => q(sb.from('contacts').update(patch).eq('id', id).select('id').single()),
+  createPerson: (row) => w(sb.from('contacts').insert(row).select('id').single()),
+  updatePerson: (id, patch) => w(sb.from('contacts').update(patch).eq('id', id).select('id').single()),
   // A person belongs to one account in the UI: archive other links, then link (or leave unlinked).
   setPersonAccount: async (personId, accountId) => {
-    await q(sb.from('account_contacts').update({ status: 'archived', is_primary: false }).eq('contact_id', personId));
-    if (accountId) await q(sb.rpc('rpc_link_contact', { p_account: accountId, p_contact: personId, p_role: null, p_primary: false }));
+    await w(sb.from('account_contacts').update({ status: 'archived', is_primary: false }).eq('contact_id', personId));
+    if (accountId) await w(sb.rpc('rpc_link_contact', { p_account: accountId, p_contact: personId, p_role: null, p_primary: false }));
   },
 
   // ---- sales status of a product on an account
   activeProducts: () => q(sb.from('products').select('id,name').eq('active', true).order('id')),
   accountOpps: (accountId) => q(sb.from('opportunities').select('id,product_id,stage').eq('account_id', accountId)),
-  setProductStatus: (account_id, product_id, stage) => q(sb.from('opportunities').upsert({ account_id, product_id, stage }, { onConflict: 'account_id,product_id' })),
+  setProductStatus: (account_id, product_id, stage) => w(sb.from('opportunities').upsert({ account_id, product_id, stage }, { onConflict: 'account_id,product_id' })),
 
   // ---- tasks
   tasksPage: async (statusId, page) => {
@@ -82,12 +99,12 @@ export const api = {
     return { rows: data, count };
   },
   task: (id) => q(sb.from('v_tasks').select('*').eq('id', id).maybeSingle()),
-  tasksOnDate: (iso) => q(sb.from('v_tasks').select('*').eq('due_date', iso).order('due_time')),
+  tasksOnDate: (iso) => cached('day:' + iso, () => q(sb.from('v_tasks').select('*').eq('due_date', iso).order('due_time'))),
   // Day plan: one user's tasks on one day, ordered by time.
   userTasksOnDate: (userId, iso) => q(sb.from('v_tasks').select('*').eq('user_id', userId).eq('due_date', iso).order('due_time')),
   accountTasks: (accountId) => q(sb.from('v_tasks').select('*').eq('account_id', accountId).order('due_date', { ascending: false }).order('due_time', { ascending: false }).limit(50)),
-  createTask: (row) => q(sb.from('tasks').insert(row).select('id').single()),
-  updateTask: (id, patch) => q(sb.from('tasks').update(patch).eq('id', id).select('id').single()),
+  createTask: (row) => w(sb.from('tasks').insert(row).select('id').single()),
+  updateTask: (id, patch) => w(sb.from('tasks').update(patch).eq('id', id).select('id').single()),
   dashboard: () => q(sb.from('v_dashboard_simple').select('*').maybeSingle()),
 
   // ---- global search: accounts + persons + tasks in one call (database function rpc_global_search)
@@ -102,14 +119,14 @@ export const api = {
   updateMyProfile: ({ name = null, avatar = null, clearAvatar = false }) => q(sb.rpc('rpc_update_my_profile', { p_name: name, p_avatar: avatar, p_clear_avatar: clearAvatar })),
 
   // ---- person <-> account links (a person may belong to several accounts)
-  linkPerson: (accountId, personId) => q(sb.rpc('rpc_link_contact', { p_account: accountId, p_contact: personId, p_role: null, p_primary: false })),
-  unlinkPerson: (accountId, personId) => q(sb.from('account_contacts').update({ status: 'archived', is_primary: false }).eq('account_id', accountId).eq('contact_id', personId)),
+  linkPerson: (accountId, personId) => w(sb.rpc('rpc_link_contact', { p_account: accountId, p_contact: personId, p_role: null, p_primary: false })),
+  unlinkPerson: (accountId, personId) => w(sb.from('account_contacts').update({ status: 'archived', is_primary: false }).eq('account_id', accountId).eq('contact_id', personId)),
 
   // ---- all tasks (the table sorts / filters / pages them in the browser)
-  allTasks: () => pagedAll('v_tasks', '*', ['due_date', 'due_time']),
+  allTasks: () => cached('allTasks', () => pagedAll('v_tasks', '*', ['due_date', 'due_time', 'id'])),
 
   // ---- bulk writes for Excel import
-  bulkInsert: (table, rows, select = 'id') => { if (!BULK.includes(table)) throw new Error('invalid table ' + table); return q(sb.from(table).insert(rows).select(select)); },
-  bulkUpsertOpps: (rows) => q(sb.from('opportunities').upsert(rows, { onConflict: 'account_id,product_id' })),
+  bulkInsert: (table, rows, select = 'id') => { if (!BULK.includes(table)) throw new Error('invalid table ' + table); return w(sb.from(table).insert(rows).select(select)); },
+  bulkUpsertOpps: (rows) => w(sb.from('opportunities').upsert(rows, { onConflict: 'account_id,product_id' })),
 };
 const BULK = ['accounts', 'contacts', 'account_contacts', 'tasks', 'products', 'task_users', 'task_statuses', 'task_types', 'activity_fields'];

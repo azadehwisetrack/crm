@@ -1,11 +1,15 @@
 import { el, clear, openDialog, toast, friendlyError } from './ui.js';
 import { api } from './api.js';
 import { comboField } from './combobox.js';
-import { openPersonDialog } from './dlg-person.js';
+import { field } from './fields.js';
+import { normMobile, isMobile, faText } from './normalize.js';
 
 const fullName = (p) => [p.first_name, p.last_name].filter(Boolean).join(' ');
+const clean = (s) => faText(s) || null;
 
-// "+ شخص" on an account page: search the existing persons live (name / mobile / account), or create a new one.
+// "+ شخص" on an account page. One dialog with both ways of adding a person, no extra click needed:
+//  1) search the existing persons (name / mobile / account) and add the one you find, or
+//  2) fill in the new-person fields below and create a new person directly in this account.
 // A person who already belongs to another account triggers a question: move here, or keep in both?
 export async function openAddPersonDialog({ account, onSaved }) {
   const persons = await api.persons();
@@ -14,16 +18,46 @@ export async function openAddPersonDialog({ account, onSaved }) {
   const f = comboField('جستجوی شخص موجود', items, { placeholder: 'نام، نام خانوادگی یا شماره موبایل…' });
   const panel = el('div', { class: 'link-panel', 'aria-live': 'polite' });
   const err = el('div', { class: 'form-error error', role: 'alert' });
-  const newBtn = el('button', { type: 'button' }, '+ شخص جدید (در فهرست نیست)');
-  const body = el('div', { class: 'dform' }, f.root, panel, err, el('div', { class: 'actions top-gap' }, newBtn));
+
+  // ---- new person fields (always visible)
+  const inp = (cls, num) => { const i = el('input', { type: 'text', autocomplete: 'off', class: cls }); if (num) i.setAttribute('data-kind', 'num'); return i; };
+  const first = inp(), last = inp(), mobile = inp('ltr', true), job = inp();
+  mobile.setAttribute('inputmode', 'tel');
+  const newErr = el('div', { class: 'form-error error', role: 'alert' });
+  const createBtn = el('button', { type: 'submit', class: 'primary' }, 'ایجاد شخص جدید');
+  const newForm = el('form', { class: 'dform', novalidate: true },
+    el('h3', { class: 'dlg-sub' }, 'یا شخص جدید بسازید'),
+    el('div', { class: 'grid2' }, field('نام', first).root, field('نام خانوادگی *', last).root),
+    el('div', { class: 'grid2' }, field('شماره موبایل', mobile).root, field('عنوان شغلی', job).root),
+    newErr, el('div', { class: 'actions' }, createBtn));
+
+  const body = el('div', { class: 'dform' }, f.root, panel, err, el('hr', { class: 'dlg-sep' }), newForm);
   const { close } = openDialog(`افزودن شخص به «${account.name}»`, body);
   f.focus();
-  newBtn.addEventListener('click', () => { close(); openPersonDialog({ account, onSaved }); });
 
   async function run(label, fn) {
     err.textContent = '';
     try { await fn(); close(); toast(label, 'ok'); if (onSaved) onSaved(); } catch (e) { console.error(e); err.textContent = e.userMessage || friendlyError(e); }
   }
+
+  newForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    newErr.textContent = '';
+    const lastName = clean(last.value);
+    if (!lastName) { newErr.textContent = 'نام خانوادگی را وارد کنید.'; last.focus(); return; }
+    const mob = normMobile(mobile.value);
+    if (mobile.value.trim() && !isMobile(mob)) { newErr.textContent = 'شمارهٔ موبایل معتبر نیست (مثال: 09123456789).'; mobile.focus(); return; }
+    createBtn.disabled = true;
+    try {
+      const created = await api.createPerson({ first_name: clean(first.value), last_name: lastName, mobile: mob || null, job_title: clean(job.value) });
+      await api.linkPerson(account.id, created.id);
+      close(); toast('شخص اضافه شد.', 'ok'); if (onSaved) onSaved();
+    } catch (ex) {
+      console.error(ex);
+      newErr.textContent = ex.code === '23505' ? 'این شماره موبایل قبلاً برای شخص دیگری ثبت شده است؛ آن شخص را از بخش جستجوی بالا پیدا و اضافه کنید.' : (ex.userMessage || friendlyError(ex));
+    } finally { createBtn.disabled = false; }
+  });
+
   f.onChange((it) => {
     clear(panel); err.textContent = '';
     if (!it) return;
