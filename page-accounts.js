@@ -1,24 +1,30 @@
 import { el, toastError } from './ui.js';
 import { icon } from './icons.js';
 import { api } from './api.js';
+import { loadLists } from './lists.js';
 import { dataTable } from './datatable.js';
 import { phoneCell } from './phone.js';
+import { accountEdit, accountFieldEdit } from './edits.js';
 import { openAccountDialog } from './dlg-account.js';
 import { openImportDialog } from './import-dialog.js';
 
 export async function renderAccounts(view) {
   const add = el('button', { type: 'button', class: 'btn primary' }, icon('plus', 17), el('span', { class: 'btn-label' }, 'اکانت جدید'));
   const prodImp = el('button', { type: 'button', class: 'btn ghost', title: 'ورود وضعیت محصولات از اکسل' }, icon('upload', 17), el('span', { class: 'btn-label' }, 'وضعیت محصولات (اکسل)'));
+  const lists = await loadLists().catch((e) => { toastError(e); return { fields: [] }; });
+  // Cells are edited in place (click a cell); the arrow button on each row opens the account page.
   const t = dataTable({
     id: 'accounts', title: 'اکانت‌ها', defaultSort: { key: 'name', dir: 'asc' }, emptyText: 'هنوز اکانتی تعریف نشده است.', actions: [add, prodImp],
-    onImport: () => openImportDialog('accounts', { onDone: load }), onRowClick: (a) => { location.hash = '#/account/' + a.id; },
+    onImport: () => openImportDialog('accounts', { onDone: load }),
     columns: [
-      { key: 'name', title: 'عنوان', width: 240, value: (a) => a.name, render: (a) => el('a', { href: '#/account/' + a.id }, a.name) },
-      { key: 'phone', title: 'تلفن', width: 140, value: (a) => a.landline, render: (a) => (a.landline ? phoneCell(a.landline) : '—') },
-      { key: 'city', title: 'شهر', width: 120, value: (a) => a.city },
-      { key: 'district', title: 'منطقه', width: 120, value: (a) => a.district },
-      { key: 'address', title: 'آدرس', width: 280, value: (a) => a.address },
-      { key: 'field', title: 'حوزه فعالیت', width: 150, value: (a) => a.activity_fields?.name },
+      { key: 'name', title: 'عنوان', width: 240, value: (a) => a.name, render: (a) => el('a', { href: '#/account/' + a.id }, a.name), edit: accountEdit('name', { required: true }) },
+      { key: 'phone', title: 'تلفن', width: 140, value: (a) => a.landline, render: (a) => (a.landline ? phoneCell(a.landline) : '—'), edit: accountEdit('landline', { num: true }) },
+      { key: 'city', title: 'شهر', width: 120, value: (a) => a.city, edit: accountEdit('city') },
+      { key: 'district', title: 'منطقه', width: 120, value: (a) => a.district, edit: accountEdit('district') },
+      { key: 'address', title: 'آدرس', width: 280, value: (a) => a.address, edit: accountEdit('address', { type: 'textarea' }) },
+      { key: 'field', title: 'حوزه فعالیت', width: 150, value: (a) => a.activity_fields?.name, edit: accountFieldEdit(lists.fields || []) },
+      { key: 'open', title: '', width: 60, noSort: true, noFilter: true, noExport: true, value: () => '',
+        render: (a) => el('a', { class: 'icon-btn', href: '#/account/' + a.id, title: 'باز کردن صفحهٔ اکانت', 'aria-label': 'باز کردن صفحهٔ اکانت' }, icon('left', 16)) },
     ],
   });
   view.append(el('div', { class: 'page-head' }, el('h1', {}, 'اکانت‌ها')), el('div', { class: 'card flush' }, t.root));

@@ -1,4 +1,5 @@
 import { el, openDialog, toast } from './ui.js';
+import { icon } from './icons.js';
 import { api } from './api.js';
 import { loadLists, getAccounts } from './lists.js';
 import { field, selectEl, dateField, timeField, wireForm } from './fields.js';
@@ -8,12 +9,13 @@ import { faText } from './normalize.js';
 
 const personLabel = (p) => [[p.first_name, p.last_name].filter(Boolean).join(' '), p.mobile].filter(Boolean).join(' · ');
 
-// Create / edit a task. Date and time default to "now" and can be edited.
+// Create / edit a task, or create a new one as a copy of another (copyFrom). Date and time default to "now" and can be edited.
 // Choosing an account fills the person automatically when that account has exactly one person.
-export async function openTaskDialog({ task = null, account = null, onSaved }) {
+export async function openTaskDialog({ task = null, copyFrom = null, account = null, onSaved }) {
   const [lists, accounts] = await Promise.all([loadLists(), getAccounts()]);
   const edit = !!task;
-  const accountId0 = task?.account_id ?? account?.id ?? null;
+  const src = task || copyFrom;                       // where the initial field values come from
+  const accountId0 = src?.account_id ?? account?.id ?? null;
   const picker = accountPicker(accounts, accountId0);
   const personSel = selectEl([{ value: '', label: '— بدون شخص —' }], '');
 
@@ -26,26 +28,40 @@ export async function openTaskDialog({ task = null, account = null, onSaved }) {
     personSel.value = pick;
   }
   picker.onPick((id) => loadPersons(id));
-  if (accountId0) await loadPersons(accountId0, task?.person_id ?? null);
+  if (accountId0) await loadPersons(accountId0, src?.person_id ?? null);
 
-  const desc = el('textarea', { rows: 3 }); desc.value = task?.description || '';
-  const date = dateField('تاریخ', { iso: task?.due_date ?? todayTehran(), required: true });
-  const time = timeField('ساعت', task ? String(task.due_time).slice(0, 5) : formatTime(new Date()));
-  const typeSel = selectEl([{ value: '', label: '—' }, ...lists.types.map((x) => ({ value: x.id, label: x.name }))], task ? (task.type_id ?? '') : (lists.types[0]?.id ?? ''));
-  const userSel = selectEl([{ value: '', label: '—' }, ...lists.users.map((x) => ({ value: x.id, label: x.name }))], task?.user_id ?? '');
+  const desc = el('textarea', { rows: 3 }); desc.value = src?.description || '';
+  const date = dateField('تاریخ', { iso: src?.due_date ?? todayTehran(), required: true });
+  const time = timeField('ساعت', src ? String(src.due_time).slice(0, 5) : formatTime(new Date()));
+  const typeSel = selectEl([{ value: '', label: '—' }, ...lists.types.map((x) => ({ value: x.id, label: x.name }))], src ? (src.type_id ?? '') : (lists.types[0]?.id ?? ''));
+  const userSel = selectEl([{ value: '', label: '—' }, ...lists.users.map((x) => ({ value: x.id, label: x.name }))], src?.user_id ?? '');
   const todo = lists.statuses.find((s) => s.kind === 'todo') || lists.statuses[0];
+  // A copy always starts as "to do", even when the original is done.
   const statusSel = selectEl([{ value: '', label: '—' }, ...lists.statuses.map((x) => ({ value: x.id, label: x.name }))], task ? (task.status_id ?? '') : (todo?.id ?? ''));
 
   const err = el('div', { class: 'form-error error', role: 'alert' });
   const btn = el('button', { type: 'submit', class: 'primary' }, edit ? 'ذخیره' : 'ایجاد کار');
+  const copyBtn = edit ? el('button', { type: 'button', class: 'btn ghost', title: 'یک کار جدید با همین مشخصات بسازید' }, icon('copy', 16), 'ایجاد کپی') : null;
   const form = el('form', { class: 'dform', novalidate: true },
     picker.root, field('شخص', personSel).root, field('شرح', desc).root,
     el('div', { class: 'grid2' }, date.root, time.root),
     el('div', { class: 'grid2' }, field('نوع', typeSel).root, field('کاربر', userSel).root),
     field('وضعیت', statusSel).root,
-    err, el('div', { class: 'actions' }, btn));
-  const { close } = openDialog(edit ? 'ویرایش کار' : 'کار جدید', form);
+    err, el('div', { class: 'actions' }, btn, copyBtn));
+  const { close } = openDialog(edit ? 'ویرایش کار' : copyFrom ? 'کار جدید (کپی)' : 'کار جدید', form);
   (accountId0 ? desc : picker.input).focus();
+
+  if (copyBtn) {
+    // The copy uses what is currently in the form (including unsaved edits), then opens as a new task.
+    copyBtn.addEventListener('click', () => {
+      const d = date.value(), tm = time.value();
+      const snap = { account_id: picker.getId() || task.account_id, person_id: personSel.value || null, description: desc.value,
+        due_date: d.ok && d.iso ? d.iso : task.due_date, due_time: tm.ok ? tm.text : String(task.due_time).slice(0, 5),
+        type_id: typeSel.value ? Number(typeSel.value) : null, user_id: userSel.value ? Number(userSel.value) : null };
+      close();
+      openTaskDialog({ copyFrom: snap, onSaved });
+    });
+  }
 
   wireForm(form, btn, err, async () => {
     const accId = picker.getId();
