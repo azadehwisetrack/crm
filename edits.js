@@ -42,7 +42,13 @@ export const personEdit = (field, { required = false } = {}) => ({
       if (value && !isMobile(value)) throw fail('شمارهٔ موبایل معتبر نیست (مثال: 09123456789).');
     }
     try { await api.updatePerson(p.id, { [field]: value }); }
-    catch (e) { if (e.code === '23505') throw fail('این شماره موبایل قبلاً برای شخص دیگری ثبت شده است.'); throw e; }
+    catch (e) {
+      if (e.code === '23505') {
+        const o = await api.personByMobile(value).catch(() => null);
+        throw fail(`این شماره موبایل قبلاً برای «${o ? [o.first_name, o.last_name].filter(Boolean).join(' ') : 'شخص دیگری'}» ثبت شده است.`);
+      }
+      throw e;
+    }
     return { [field]: value };
   },
 });

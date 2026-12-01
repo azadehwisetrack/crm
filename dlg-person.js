@@ -8,6 +8,7 @@ import { accountPicker } from './account-picker.js';
 const clean = (s) => faText(s) || null;
 
 // Create / edit a person. Only the last name is required; a mobile number (if given) must be a valid mobile.
+// Two people may have the same NAME; the same MOBILE number may belong to one person only.
 // New person: the account field is a live search (or fixed when opened from an account page).
 export async function openPersonDialog({ person = null, account = null, onSaved }) {
   const edit = !!person, p = person || {};
@@ -41,7 +42,13 @@ export async function openPersonDialog({ person = null, account = null, onSaved 
     try {
       if (edit) await api.updatePerson(p.id, row);
       else { const created = await api.createPerson(row); if (accountId) await api.linkPerson(accountId, created.id); }
-    } catch (e) { if (e.code === '23505') e.userMessage = 'این شماره موبایل قبلاً برای شخص دیگری ثبت شده است.'; throw e; }
+    } catch (e) {
+      if (e.code === '23505') {
+        const o = await api.personByMobile(mob).catch(() => null);
+        e.userMessage = `این شماره موبایل قبلاً برای «${o ? [o.first_name, o.last_name].filter(Boolean).join(' ') : 'شخص دیگری'}» ثبت شده است.`;
+      }
+      throw e;
+    }
     close();
     toast(edit ? 'شخص ذخیره شد.' : 'شخص اضافه شد.', 'ok');
     if (onSaved) onSaved();

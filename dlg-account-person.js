@@ -14,7 +14,9 @@ const clean = (s) => faText(s) || null;
 export async function openAddPersonDialog({ account, onSaved }) {
   const persons = await api.persons();
   const activeLinks = (p) => (p.account_contacts || []).filter((l) => l.status === 'active' && l.accounts).map((l) => l.accounts);
-  const items = persons.map((p) => ({ id: p.id, text: fullName(p), sub: [p.mobile, activeLinks(p).map((a) => a.name).join('، ')].filter(Boolean).join(' · '), person: p }));
+  // The mobile number is part of the shown text, so two people with the same name can be told apart (also after choosing one).
+  const label = (p) => [fullName(p) || '(بدون نام)', p.mobile].filter(Boolean).join(' · ');
+  const items = persons.map((p) => ({ id: p.id, name: fullName(p), text: label(p), sub: activeLinks(p).map((a) => a.name).join('، '), person: p }));
   const f = comboField('جستجوی شخص موجود', items, { placeholder: 'نام، نام خانوادگی یا شماره موبایل…' });
   const panel = el('div', { class: 'link-panel', 'aria-live': 'polite' });
   const err = el('div', { class: 'form-error error', role: 'alert' });
@@ -54,14 +56,15 @@ export async function openAddPersonDialog({ account, onSaved }) {
       close(); toast('شخص اضافه شد.', 'ok'); if (onSaved) onSaved();
     } catch (ex) {
       console.error(ex);
-      newErr.textContent = ex.code === '23505' ? 'این شماره موبایل قبلاً برای شخص دیگری ثبت شده است؛ آن شخص را از بخش جستجوی بالا پیدا و اضافه کنید.' : (ex.userMessage || friendlyError(ex));
+      const owner = ex.code === '23505' ? persons.find((x) => x.mobile === mob) : null;
+      newErr.textContent = ex.code === '23505' ? `این شماره موبایل قبلاً برای «${owner ? fullName(owner) : 'شخص دیگری'}» ثبت شده است؛ او را از بخش جستجوی بالا پیدا و اضافه کنید.` : (ex.userMessage || friendlyError(ex));
     } finally { createBtn.disabled = false; }
   });
 
   f.onChange((it) => {
     clear(panel); err.textContent = '';
     if (!it) return;
-    const p = it.person, name = fullName(p), links = activeLinks(p), others = links.filter((a) => a.id !== account.id);
+    const p = it.person, name = label(p), links = activeLinks(p), others = links.filter((a) => a.id !== account.id);
     const mk = (text, cls, fn) => { const b = el('button', { type: 'button', class: cls }, text); b.addEventListener('click', fn); return b; };
     if (links.some((a) => a.id === account.id)) { panel.append(el('p', { class: 'warn-text' }, `«${name}» از قبل عضو همین اکانت است.`)); return; }
     if (!others.length) {

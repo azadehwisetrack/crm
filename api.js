@@ -76,6 +76,8 @@ export const api = {
     const rows = await q(sb.from('account_contacts').select('contacts(id,first_name,last_name,mobile,job_title)').eq('account_id', accountId).eq('status', 'active'));
     return rows.map((r) => r.contacts).filter(Boolean).sort((a, b) => String(a.last_name).localeCompare(String(b.last_name), 'fa'));
   },
+  // Who already owns this mobile number (used to explain a duplicate-mobile error).
+  personByMobile: (mobile) => q(sb.from('contacts').select('first_name,last_name').eq('mobile', mobile).maybeSingle()),
   createPerson: (row) => w(sb.from('contacts').insert(row).select('id').single()),
   updatePerson: (id, patch) => w(sb.from('contacts').update(patch).eq('id', id).select('id').single()),
   // A person belongs to one account in the UI: archive other links, then link (or leave unlinked).
