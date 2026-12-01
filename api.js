@@ -81,17 +81,11 @@ export const api = {
     if (error) throw error;
     return { rows: data, count };
   },
-  task: (id) => q(sb.from('v_tasks').select('*').eq('id', id).maybeSingle()),
   tasksOnDate: (iso) => q(sb.from('v_tasks').select('*').eq('due_date', iso).order('due_time')),
-  // Day plan: one user's tasks on one day, ordered by time.
-  userTasksOnDate: (userId, iso) => q(sb.from('v_tasks').select('*').eq('user_id', userId).eq('due_date', iso).order('due_time')),
   accountTasks: (accountId) => q(sb.from('v_tasks').select('*').eq('account_id', accountId).order('due_date', { ascending: false }).order('due_time', { ascending: false }).limit(50)),
   createTask: (row) => q(sb.from('tasks').insert(row).select('id').single()),
   updateTask: (id, patch) => q(sb.from('tasks').update(patch).eq('id', id).select('id').single()),
   dashboard: () => q(sb.from('v_dashboard_simple').select('*').maybeSingle()),
-
-  // ---- global search: accounts + persons + tasks in one call (database function rpc_global_search)
-  globalSearch: (text) => q(sb.rpc('rpc_global_search', { q: text })),
 
   // ---- backup: pages through a table 1000 rows at a time in a stable order
   exportPage: (table, columns, order, from) => q(ordered(sb.from(table).select(columns.join(',')), order).range(from, from + 999)),

@@ -1,5 +1,5 @@
 import { sb, api } from './api.js';
-import { loadPrefs, clearPrefs, flushPrefs } from './prefs.js';
+import { loadPrefs, clearPrefs } from './prefs.js';
 import { t } from './i18n.js';
 
 export const state = { session: null, profile: null };
@@ -48,7 +48,6 @@ export async function login(email, password) {
 }
 
 export async function logout() {
-  try { await flushPrefs(); } catch { /* best effort: never block logout */ }
   await sb.auth.signOut();
   state.session = null; state.profile = null; clearPrefs();
   notify();
