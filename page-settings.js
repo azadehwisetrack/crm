@@ -7,10 +7,12 @@ import { openImportDialog } from './import-dialog.js';
 import { shortcutEditor } from './shortcuts.js';
 import { buildBackup, downloadBlob, markBackupDone, lastBackup } from './export.js';
 import { formatDateTime } from './jalali.js';
+import { renderLogins } from './settings-logins.js';
 
 // Admin only. One editable list per tab (the same table component: sort, filter, gear, Excel export / import).
 const TABS = [
-  { key: 'users', title: 'کاربران', table: 'task_users', hint: 'کسانی که کارها به آن‌ها محول می‌شود (فقط نام لازم است).' },
+  { key: 'logins', title: 'حساب‌های ورود' },
+  { key: 'users', title: 'کاربران کار', table: 'task_users', hint: 'کسانی که کارها به آن‌ها محول می‌شود (فقط نام لازم است). اتصال هر کاربر به حساب ورودش در «حساب‌های ورود» انجام می‌شود.' },
   { key: 'statuses', title: 'وضعیت کارها', table: 'task_statuses', hint: 'پیش‌فرض: برای انجام، انجام شده، کنسل شده. می‌توانید ویرایش، اضافه یا حذف کنید.' },
   { key: 'types', title: 'نوع کار', table: 'task_types', hint: 'پیش‌فرض: تماس، جلسه، یادداشت. می‌توانید ویرایش، اضافه یا حذف کنید.' },
   { key: 'products', title: 'محصولات', table: 'products', hint: 'محصولات در صفحهٔ هر اکانت با «وضعیت فروش» نمایش داده می‌شوند.' },
@@ -89,5 +91,8 @@ export async function renderSettings(view, { params }) {
   view.append(host);
   if (tab.key === 'backup') backupCard(host);
   else if (tab.key === 'shortcuts') host.append(el('div', { class: 'card' }, shortcutEditor()));
-  else { try { await listEditor(host, tab); } catch (e) { console.error(e); host.append(el('div', { class: 'card error' }, 'بارگذاری ناموفق بود: ' + friendlyError(e))); } }
+  else {
+    try { if (tab.key === 'logins') await renderLogins(host); else await listEditor(host, tab); }
+    catch (e) { console.error(e); host.append(el('div', { class: 'card error' }, 'بارگذاری ناموفق بود: ' + friendlyError(e))); }
+  }
 }

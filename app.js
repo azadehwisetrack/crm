@@ -1,6 +1,6 @@
 import { el, clear, initNetworkBanner, installInputNormalizer } from './ui.js';
 import { icon } from './icons.js';
-import { t, NAV } from './i18n.js';
+import { t, NAV, menuOfPath } from './i18n.js';
 import * as auth from './auth.js';
 import { route, dispatch, currentPath } from './router.js';
 import { setActions, installShortcuts } from './shortcuts.js';
@@ -33,6 +33,9 @@ route('/settings/:tab', { roles: ['admin'], render: renderSettings });
 
 let view = null, nav = null, shell = null, menuBtn = null;
 const roleKey = () => (auth.state.profile?.is_admin ? 'admin' : 'user');
+// null = every menu. Admins always see everything; others see the menus the admin ticked for them (settings > حساب‌های ورود).
+const allowedMenus = () => { const p = auth.state.profile; return !p || p.is_admin || !p.allowed_menus ? null : p.allowed_menus; };
+const menuOk = (path) => { const al = allowedMenus(), m = menuOfPath(path); return !al || !m || al.includes(m); };
 
 function markNav() {
   if (!nav) return;
@@ -57,16 +60,15 @@ function renderShell() {
     { id: 'new-task', label: 'ایجاد کار جدید', run: () => openTaskDialog({ onSaved: show }) },
     { id: 'new-account', label: 'ایجاد اکانت جدید', run: () => openAccountDialog({ onSaved: (a) => { location.hash = '#/account/' + a.id; } }) },
     { id: 'new-person', label: 'ایجاد شخص جدید', run: () => openPersonDialog({ onSaved: show }) },
-    { id: 'go-dashboard', label: 'رفتن به داشبورد', run: go('/dashboard') }, { id: 'go-accounts', label: 'رفتن به اکانت‌ها', run: go('/accounts') },
-    { id: 'go-persons', label: 'رفتن به اشخاص', run: go('/persons') }, { id: 'go-tasks', label: 'رفتن به کارها', run: go('/tasks') },
-    { id: 'go-plan', label: 'رفتن به برنامهٔ روز', run: go('/plan') },
+    ...[['go-dashboard', 'رفتن به داشبورد', '/dashboard'], ['go-accounts', 'رفتن به اکانت‌ها', '/accounts'], ['go-persons', 'رفتن به اشخاص', '/persons'], ['go-tasks', 'رفتن به کارها', '/tasks'], ['go-plan', 'رفتن به برنامهٔ روز', '/plan']]
+      .filter(([, , path]) => menuOk(path)).map(([id, label, path]) => ({ id, label, run: go(path) })),
     ...(admin ? [{ id: 'go-settings', label: 'رفتن به تنظیمات', run: go('/settings') }] : []),
     { id: 'go-profile', label: 'رفتن به پروفایل', run: go('/profile') },
     { id: 'global-search', label: 'رفتن به جستجوی سراسری', run: () => search.focus() },
     { id: 'focus-search', label: 'رفتن به جستجوی جدول', run: () => { const i = document.querySelector('.dt-search input'); if (i) i.focus(); } },
   ]);
   // Menu links keep a title + aria-label so they stay understandable when the menu is collapsed to icons.
-  nav = el('nav', { class: 'side-nav', 'aria-label': 'منوی اصلی' }, NAV.filter((n) => !n[3] || admin).map(([path, label, ic]) => el('a', { href: '#' + path, title: label, 'aria-label': label }, icon(ic, 19), el('span', {}, label))));
+  nav = el('nav', { class: 'side-nav', 'aria-label': 'منوی اصلی' }, NAV.filter((n) => (!n[3] || admin) && menuOk(n[0])).map(([path, label, ic]) => el('a', { href: '#' + path, title: label, 'aria-label': label }, icon(ic, 19), el('span', {}, label))));
   const logoutBtn = el('button', { type: 'button', class: 'side-link', title: 'خروج' }, icon('logout', 19), el('span', {}, t.logout));
   logoutBtn.addEventListener('click', () => auth.logout());
   const me = el('a', { class: 'side-me', href: '#/profile', title: 'پروفایل' }, avatarNode(p, 36), el('span', { class: 'me-text' }, el('b', {}, p.display_name), el('small', { class: 'muted' }, admin ? 'مدیر سیستم' : 'کاربر')));
@@ -104,6 +106,12 @@ function renderShell() {
 async function show() {
   if (!auth.state.profile || !view) return;
   setNavOpen(false);
+  const path = currentPath();
+  if (!menuOk(path)) {                                   // this menu is switched off for the user: go to the first allowed one
+    const first = NAV.find((n) => !n[3] && menuOk(n[0]));
+    if (first && path !== first[0]) { location.hash = '#' + first[0]; return; }
+    clear(view); view.append(el('div', { class: 'card' }, t.forbidden)); markNav(); return;
+  }
   await dispatch(view, roleKey());
   markNav();
 }

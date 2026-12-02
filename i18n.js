@@ -17,3 +17,7 @@ export const NAV = [['/dashboard', 'داشبورد', 'dashboard'], ['/accounts',
 // Sales status of a product on an account (stored in opportunities.stage).
 export const STAGE_LABELS = { New: 'بالقوه', 'In progress': 'در جریان', Won: 'پیروزی', Lost: 'شکست', Pending: 'در انتظار' };
 export const STAGE_CHOICES = ['New', 'In progress', 'Won', 'Lost'];
+
+// Menus an admin can switch on/off per user (settings and profile are separate: settings = admin only, profile = everyone).
+export const MENUS = [['dashboard', 'داشبورد'], ['accounts', 'اکانت‌ها'], ['persons', 'اشخاص'], ['tasks', 'کارها'], ['plan', 'برنامهٔ روز']];
+export const menuOfPath = (p) => (p.startsWith('/dashboard') ? 'dashboard' : p.startsWith('/account') ? 'accounts' : p.startsWith('/persons') ? 'persons' : p.startsWith('/tasks') ? 'tasks' : p.startsWith('/plan') ? 'plan' : null);

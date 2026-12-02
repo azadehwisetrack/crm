@@ -30,6 +30,8 @@ const cached = (key, fn) => {
 };
 const bust = (r) => { cache.clear(); return r; };
 const w = (query) => q(query).then(bust);   // a write
+// A write whose error text was written for the user (raised inside the database function).
+const rpcw = async (query) => { try { return await w(query); } catch (e) { if (e && (e.code === 'P0001' || e.code === '42501') && e.message) e.userMessage = e.message; throw e; } };
 
 export const PAGE = 50;
 // Editable lists (settings) and how they are ordered.
@@ -51,7 +53,12 @@ async function pagedAll(table, select, order, refine = (x) => x) {
 }
 
 export const api = {
-  getMyProfile: (uid, opts) => run(sb.from('profiles').select('user_id,display_name,role,active,is_admin,avatar').eq('user_id', uid).maybeSingle(), opts),
+  getMyProfile: (uid, opts) => run(sb.from('profiles').select('user_id,display_name,role,active,is_admin,avatar,task_user_id,allowed_menus').eq('user_id', uid).maybeSingle(), opts),
+
+  // ---- admin: login accounts (e-mail, link to a task user, menu access, password)
+  adminListUsers: () => q(sb.rpc('rpc_admin_list_users', {})),
+  adminSetPassword: (user, password) => rpcw(sb.rpc('rpc_admin_set_password', { p_user: user, p_password: password })),
+  adminSetUserAccess: (user, taskUser, menus, active) => rpcw(sb.rpc('rpc_admin_set_user_access', { p_user: user, p_task_user: taskUser, p_menus: menus, p_active: active })),
 
   // ---- editable lists
   listRows: (table) => { assertList(table); return q(ordered(sb.from(table).select('*'), LISTS[table])); },
