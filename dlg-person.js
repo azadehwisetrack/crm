@@ -4,6 +4,9 @@ import { getAccounts } from './lists.js';
 import { normMobile, isMobile, faText } from './normalize.js';
 import { field, wireForm } from './fields.js';
 import { accountPicker } from './account-picker.js';
+import { deletePerson } from './delete-dialogs.js';
+import { state } from './auth.js';
+import { icon } from './icons.js';
 
 const clean = (s) => faText(s) || null;
 
@@ -20,12 +23,14 @@ export async function openPersonDialog({ person = null, account = null, onSaved 
 
   const err = el('div', { class: 'form-error error', role: 'alert' });
   const btn = el('button', { type: 'submit', class: 'primary' }, edit ? 'ذخیره' : 'ایجاد شخص');
+  const delBtn = edit && state.profile?.is_admin ? el('button', { type: 'button', class: 'btn ghost danger' }, icon('trash', 16), 'حذف شخص') : null;
   const form = el('form', { class: 'dform', novalidate: true },
     el('div', { class: 'grid2' }, field('نام', first).root, field('نام خانوادگی *', last).root),
     el('div', { class: 'grid2' }, field('شماره موبایل', mobile).root, field('عنوان شغلی', job).root),
     picker ? picker.root : el('p', { class: 'muted' }, edit ? `اکانت‌ها: ${accounts.join('، ') || '—'}` : `اکانت: ${account.name}`),
-    err, el('div', { class: 'actions' }, btn));
+    err, el('div', { class: 'actions' }, btn, delBtn));
   const { close } = openDialog(edit ? 'ویرایش شخص' : 'شخص جدید', form);
+  if (delBtn) delBtn.addEventListener('click', () => { close(); deletePerson(p, onSaved); });
   (edit ? last : first).focus();
 
   wireForm(form, btn, err, async () => {

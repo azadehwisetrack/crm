@@ -11,6 +11,8 @@ import { openAccountDialog } from './dlg-account.js';
 import { openPersonDialog } from './dlg-person.js';
 import { openAddPersonDialog } from './dlg-account-person.js';
 import { openTaskDialog } from './dlg-task.js';
+import { deleteAccount } from './delete-dialogs.js';
+import { state } from './auth.js';
 
 const ibtn = (name, label, fn, cls = 'icon-btn') => { const b = el('button', { type: 'button', class: cls, title: label, 'aria-label': label }, icon(name, 16)); b.addEventListener('click', fn); return b; };
 
@@ -33,7 +35,9 @@ export async function renderAccount(view, { params }) {
     const info = [['تلفن', account.landline ? phoneCell(account.landline) : null], ['شهر', account.city], ['منطقه', account.district], ['آدرس', account.address], ['حوزه فعالیت', account.activity_fields?.name]];
     const editBtn = el('button', { type: 'button', class: 'btn' }, icon('edit', 16), 'ویرایش');
     editBtn.addEventListener('click', () => openAccountDialog({ account, onSaved: load }));
-    view.append(el('div', { class: 'page-head' }, el('h1', {}, account.name), editBtn),
+    const delBtn = state.profile?.is_admin ? el('button', { type: 'button', class: 'btn ghost danger' }, icon('trash', 16), 'حذف اکانت') : null;
+    if (delBtn) delBtn.addEventListener('click', () => deleteAccount(account, () => { location.hash = '#/accounts'; }));
+    view.append(el('div', { class: 'page-head' }, el('h1', {}, account.name), el('div', { class: 'actions' }, editBtn, delBtn)),
       el('div', { class: 'card' }, el('dl', { class: 'info' }, info.map(([k, v]) => [el('dt', {}, k), el('dd', {}, v || '—')]))));
 
     const addP = el('button', { type: 'button', class: 'btn primary' }, icon('plus', 17), el('span', { class: 'btn-label' }, 'شخص'));

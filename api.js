@@ -98,6 +98,16 @@ export const api = {
   accountOpps: (accountId) => q(sb.from('opportunities').select('id,product_id,stage').eq('account_id', accountId)),
   // closed_at is sent too: when the row is brand new (insert) the database trigger does not run, and the weekly report counts wins by closed_at.
   setProductStatus: (account_id, product_id, stage) => w(sb.from('opportunities').upsert({ account_id, product_id, stage, closed_at: stage === 'Won' || stage === 'Lost' ? new Date().toISOString() : null }, { onConflict: 'account_id,product_id' })),
+  // ---- deletion (database functions keep a recoverable copy in deletion_log)
+  deleteTask: (id) => rpcw(sb.rpc('rpc_delete_task', { p_id: id })),
+  accountUsage: (id) => q(sb.rpc('rpc_account_usage', { p_id: id })),
+  deleteAccount: (id) => rpcw(sb.rpc('rpc_delete_account', { p_id: id })),
+  deletePerson: (id) => rpcw(sb.rpc('rpc_delete_person', { p_id: id })),
+
+  // ---- reminders: tasks of one task user with the alarm bell on, dated between two ISO dates (inclusive)
+  myReminders: (taskUserId, fromIso, toIso) => q(sb.from('v_tasks').select('id,account_id,account_name,description,due_date,due_time,status_kind,person_name')
+    .eq('user_id', taskUserId).eq('reminder', true).or(`and(due_date.gte.${fromIso},due_date.lte.${toIso})`)),
+
   // Weekly performance (Saturday..Friday) of the week containing `day` (ISO date, default = this week).
   weeklyReport: (day = null) => q(sb.rpc('rpc_weekly_report', day ? { p_day: day } : {})),
 

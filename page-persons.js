@@ -6,6 +6,8 @@ import { phoneCell } from './phone.js';
 import { personEdit } from './edits.js';
 import { openPersonDialog } from './dlg-person.js';
 import { openImportDialog } from './import-dialog.js';
+import { deletePerson } from './delete-dialogs.js';
+import { state } from './auth.js';
 
 export async function renderPersons(view) {
   const add = el('button', { type: 'button', class: 'btn primary' }, icon('plus', 17), el('span', { class: 'btn-label' }, 'شخص جدید'));
@@ -20,8 +22,13 @@ export async function renderPersons(view) {
       { key: 'job', title: 'عنوان شغلی', width: 150, value: (p) => p.job_title, edit: personEdit('job_title') },
       { key: 'accounts', title: 'اکانت', width: 240, value: (p) => accountsOf(p).map((a) => a.name).join('، '),
         render: (p) => { const a = accountsOf(p); return a.length ? a.map((x, i) => [i ? '، ' : '', el('a', { href: '#/account/' + x.id }, x.name)]) : '—'; } },
-      { key: 'edit', title: '', width: 70, noSort: true, noFilter: true, noExport: true, value: () => '',
-        render: (p) => { const b = el('button', { type: 'button', class: 'icon-btn', title: 'ویرایش', 'aria-label': 'ویرایش شخص' }, icon('edit', 16)); b.addEventListener('click', () => openPersonDialog({ person: p, onSaved: load })); return b; } },
+      { key: 'edit', title: '', width: 90, noSort: true, noFilter: true, noExport: true, value: () => '',
+        render: (p) => {
+          const b = el('button', { type: 'button', class: 'icon-btn', title: 'ویرایش', 'aria-label': 'ویرایش شخص' }, icon('edit', 16)); b.addEventListener('click', () => openPersonDialog({ person: p, onSaved: load }));
+          if (!state.profile?.is_admin) return b;
+          const d = el('button', { type: 'button', class: 'icon-btn danger', title: 'حذف شخص', 'aria-label': 'حذف شخص' }, icon('trash', 16)); d.addEventListener('click', () => deletePerson(p, load));
+          return el('span', { class: 'row-actions' }, b, d);
+        } },
     ],
   });
   view.append(el('div', { class: 'page-head' }, el('h1', {}, 'اشخاص')), el('div', { class: 'card flush' }, t.root));

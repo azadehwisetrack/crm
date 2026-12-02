@@ -6,6 +6,8 @@ import { field, selectEl, dateField, timeField, wireForm } from './fields.js';
 import { accountPicker } from './account-picker.js';
 import { todayTehran, formatTime } from './jalali.js';
 import { faText } from './normalize.js';
+import { deleteTask } from './delete-dialogs.js';
+import { ensureNotificationPermission } from './reminders.js';
 
 const personLabel = (p) => [[p.first_name, p.last_name].filter(Boolean).join(' '), p.mobile].filter(Boolean).join(' · ');
 
@@ -39,15 +41,25 @@ export async function openTaskDialog({ task = null, copyFrom = null, account = n
   // A copy always starts as "to do", even when the original is done.
   const statusSel = selectEl([{ value: '', label: '—' }, ...lists.statuses.map((x) => ({ value: x.id, label: x.name }))], task ? (task.status_id ?? '') : (todo?.id ?? ''));
 
+  // Alarm bell: remind the responsible user at the date and time above.
+  let reminder = !!src?.reminder;
+  const bell = el('button', { type: 'button', class: 'bell-toggle', 'aria-pressed': String(reminder) }, icon('bell', 18), el('span', {}, ''));
+  const drawBell = () => { bell.classList.toggle('on', reminder); bell.setAttribute('aria-pressed', String(reminder)); bell.lastChild.textContent = reminder ? 'یادآوری روشن است' : 'یادآوری خاموش است'; };
+  bell.addEventListener('click', async () => { reminder = !reminder; drawBell(); if (reminder) await ensureNotificationPermission(); });
+  drawBell();
+  const bellHint = el('p', { class: 'muted small' }, 'با روشن بودن زنگوله، در تاریخ و ساعت بالا به «کاربر» این کار اعلان داده می‌شود (وقتی برنامه در مرورگر باز باشد).');
+
   const err = el('div', { class: 'form-error error', role: 'alert' });
   const btn = el('button', { type: 'submit', class: 'primary' }, edit ? 'ذخیره' : 'ایجاد کار');
   const copyBtn = edit ? el('button', { type: 'button', class: 'btn ghost', title: 'یک کار جدید با همین مشخصات بسازید' }, icon('copy', 16), 'ایجاد کپی') : null;
+  const delBtn = edit ? el('button', { type: 'button', class: 'btn ghost danger', title: 'حذف این کار' }, icon('trash', 16), 'حذف') : null;
   const form = el('form', { class: 'dform', novalidate: true },
     picker.root, field('شخص', personSel).root, field('شرح', desc).root,
     el('div', { class: 'grid2' }, date.root, time.root),
     el('div', { class: 'grid2' }, field('نوع', typeSel).root, field('کاربر', userSel).root),
     field('وضعیت', statusSel).root,
-    err, el('div', { class: 'actions' }, btn, copyBtn));
+    el('div', { class: 'field' }, bell, bellHint),
+    err, el('div', { class: 'actions' }, btn, copyBtn, delBtn));
   const { close } = openDialog(edit ? 'ویرایش کار' : copyFrom ? 'کار جدید (کپی)' : 'کار جدید', form);
   (accountId0 ? desc : picker.input).focus();
 
@@ -57,11 +69,13 @@ export async function openTaskDialog({ task = null, copyFrom = null, account = n
       const d = date.value(), tm = time.value();
       const snap = { account_id: picker.getId() || task.account_id, person_id: personSel.value || null, description: desc.value,
         due_date: d.ok && d.iso ? d.iso : task.due_date, due_time: tm.ok ? tm.text : String(task.due_time).slice(0, 5),
-        type_id: typeSel.value ? Number(typeSel.value) : null, user_id: userSel.value ? Number(userSel.value) : null };
+        type_id: typeSel.value ? Number(typeSel.value) : null, user_id: userSel.value ? Number(userSel.value) : null, reminder };
       close();
       openTaskDialog({ copyFrom: snap, onSaved });
     });
   }
+
+  if (delBtn) delBtn.addEventListener('click', () => { close(); deleteTask(task, onSaved); });
 
   wireForm(form, btn, err, async () => {
     const accId = picker.getId();
@@ -71,7 +85,7 @@ export async function openTaskDialog({ task = null, copyFrom = null, account = n
     if (!tm.ok) { time.input.focus(); return; }
     const num = (v) => (v ? Number(v) : null);
     const row = { account_id: accId, person_id: personSel.value || null, description: faText(desc.value) || null, due_date: d.iso, due_time: tm.text,
-      type_id: num(typeSel.value), user_id: num(userSel.value), status_id: num(statusSel.value) };
+      type_id: num(typeSel.value), user_id: num(userSel.value), status_id: num(statusSel.value), reminder };
     if (edit) await api.updateTask(task.id, row); else await api.createTask(row);
     close();
     toast(edit ? 'کار ذخیره شد.' : 'کار ثبت شد.', 'ok');

@@ -91,3 +91,13 @@
 .wk-num.ok .wk-n { color: var(--ok); } .wk-num.bad .wk-n { color: var(--err); } .wk-num.total .wk-n { color: var(--accent); }
 .wk-more { margin-top: .6rem; } .wk-more summary { cursor: pointer; color: var(--accent); font-size: .88rem; }
 .wk-names { display: flex; flex-wrap: wrap; gap: .3rem .9rem; margin-top: .5rem; max-height: 220px; overflow: auto; font-size: .88rem; }
+
+/* ---- delete buttons, alarm bell, reminder message */
+.btn.danger, button.danger-btn { color: var(--err); }
+button.danger-btn, button.danger-btn:hover { background: var(--err); border-color: var(--err); color: #fff; }
+.bell-btn { padding: .3rem; border-radius: 999px; border-color: transparent; background: transparent; color: var(--muted); }
+.bell-btn.on, .bell-btn.on:hover { background: var(--warn-bg); color: var(--warn); }
+.bell-toggle { display: inline-flex; align-items: center; gap: .5rem; padding: .45rem .9rem; border-radius: 999px; }
+.bell-toggle.on, .bell-toggle.on:hover { background: var(--warn-bg); color: var(--warn); border-color: var(--warn); font-weight: 600; }
+.toast.reminder { background: var(--surface); color: var(--text); border: 2px solid var(--warn); max-width: 460px; width: 100%; display: flex; flex-direction: column; gap: .4rem; }
+.reminder-text { line-height: 1.6; }

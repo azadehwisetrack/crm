@@ -5,6 +5,8 @@ import { formatDate, todayTehran } from './jalali.js';
 import { phoneCell } from './phone.js';
 import { faText } from './normalize.js';
 import { openTaskDialog } from './dlg-task.js';
+import { deleteTask } from './delete-dialogs.js';
+import { ensureNotificationPermission } from './reminders.js';
 
 // Today's Tehran date, cached for a minute (it is asked for once per row).
 let _day = null, _at = 0;
@@ -58,12 +60,30 @@ export function taskColumns({ statuses = [], lists = {}, omit = [], onChanged, o
     { key: 'type', title: 'نوع', width: 100, value: (r) => r.type_name, edit: listEdit(types, 'type_id', 'type_name', 'type_kind') },
     { key: 'user', title: 'کاربر', width: 120, value: (r) => r.user_name, edit: listEdit(users, 'user_id', 'user_name') },
     { key: 'status', title: 'وضعیت', width: 150, value: (r) => r.status_name, render: (r, ctx) => statusCell(r, ctx) },
-    { key: 'edit', title: '', width: 90, noSort: true, noFilter: true, noExport: true, value: () => '',
+    { key: 'bell', title: 'یادآوری', width: 90, noExport: false, value: (r) => (r.reminder ? 'روشن' : 'خاموش'), render: (r, ctx) => bellCell(r, ctx) },
+    { key: 'edit', title: '', width: 120, noSort: true, noFilter: true, noExport: true, value: () => '',
       render: (r) => {
         const b = (name, label, fn) => { const x = el('button', { type: 'button', class: 'icon-btn', title: label, 'aria-label': label }, icon(name, 16)); x.addEventListener('click', () => fn(r)); return x; };
-        return el('span', { class: 'row-actions' }, b('edit', 'ویرایش کار', edit), b('copy', 'ایجاد کار جدید از روی این کار', copy));
+        return el('span', { class: 'row-actions' }, b('edit', 'ویرایش کار', edit), b('copy', 'ایجاد کار جدید از روی این کار', copy),
+          b('trash', 'حذف کار', (row) => deleteTask(row, onSaved)));
       } },
   ].filter((c) => !omit.includes(c.key));
+
+  // Alarm bell: when on, the responsible user is reminded at the task's date and time (see reminders.js).
+  function bellCell(r, ctx) {
+    const on = !!r.reminder;
+    const b = el('button', { type: 'button', class: 'bell-btn' + (on ? ' on' : ''), 'aria-pressed': String(on), title: on ? 'یادآوری روشن است' : 'یادآوری خاموش است', 'aria-label': 'یادآوری' }, icon('bell', 17));
+    b.addEventListener('click', async () => {
+      b.disabled = true;
+      try {
+        await upd(r, { reminder: !on });
+        if (!on) await ensureNotificationPermission();
+        ctx.update({ reminder: !on });
+        toast(!on ? 'یادآوری روشن شد.' : 'یادآوری خاموش شد.', 'ok', 1800);
+      } catch (e) { toast(friendlyError(e), 'error'); b.disabled = false; }
+    });
+    return b;
+  }
 
   function statusCell(r, ctx) {
     if (!sts.length) return r.status_name || '—';

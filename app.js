@@ -6,6 +6,7 @@ import { route, dispatch, currentPath } from './router.js';
 import { setActions, installShortcuts } from './shortcuts.js';
 import { getPref, setPref } from './prefs.js';
 import { createGlobalSearch } from './globalsearch.js';
+import { startReminders, stopReminders } from './reminders.js';
 import { renderLogin } from './page-login.js';
 import { renderDashboard } from './page-dashboard.js';
 import { renderAccounts } from './page-accounts.js';
@@ -100,6 +101,7 @@ function renderShell() {
   setCollapsed(!!getPref('ui:sidebar-collapsed', false), false);
   clear(root);
   root.append(skip, shell);
+  startReminders(p);
   show();
 }
 
@@ -117,7 +119,7 @@ async function show() {
 }
 
 function render() {
-  if (!auth.state.profile) { view = null; nav = null; shell = null; setActions([]); renderLogin(root, { onLogin: auth.login }); } else renderShell();
+  if (!auth.state.profile) { stopReminders(); view = null; nav = null; shell = null; setActions([]); renderLogin(root, { onLogin: auth.login }); } else renderShell();
 }
 
 async function boot() {

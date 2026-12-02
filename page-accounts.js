@@ -7,6 +7,8 @@ import { phoneCell } from './phone.js';
 import { accountEdit, accountFieldEdit } from './edits.js';
 import { openAccountDialog } from './dlg-account.js';
 import { openImportDialog } from './import-dialog.js';
+import { deleteAccount } from './delete-dialogs.js';
+import { state } from './auth.js';
 
 export async function renderAccounts(view) {
   const add = el('button', { type: 'button', class: 'btn primary' }, icon('plus', 17), el('span', { class: 'btn-label' }, 'اکانت جدید'));
@@ -23,8 +25,14 @@ export async function renderAccounts(view) {
       { key: 'district', title: 'منطقه', width: 120, value: (a) => a.district, edit: accountEdit('district') },
       { key: 'address', title: 'آدرس', width: 280, value: (a) => a.address, edit: accountEdit('address', { type: 'textarea' }) },
       { key: 'field', title: 'حوزه فعالیت', width: 150, value: (a) => a.activity_fields?.name, edit: accountFieldEdit(lists.fields || []) },
-      { key: 'open', title: '', width: 60, noSort: true, noFilter: true, noExport: true, value: () => '',
-        render: (a) => el('a', { class: 'icon-btn', href: '#/account/' + a.id, title: 'باز کردن صفحهٔ اکانت', 'aria-label': 'باز کردن صفحهٔ اکانت' }, icon('left', 16)) },
+      { key: 'open', title: '', width: 90, noSort: true, noFilter: true, noExport: true, value: () => '',
+        render: (a) => {
+          const open = el('a', { class: 'icon-btn', href: '#/account/' + a.id, title: 'باز کردن صفحهٔ اکانت', 'aria-label': 'باز کردن صفحهٔ اکانت' }, icon('left', 16));
+          if (!state.profile?.is_admin) return open;
+          const del = el('button', { type: 'button', class: 'icon-btn danger', title: 'حذف اکانت', 'aria-label': 'حذف اکانت' }, icon('trash', 16));
+          del.addEventListener('click', () => deleteAccount(a, load));
+          return el('span', { class: 'row-actions' }, open, del);
+        } },
     ],
   });
   view.append(el('div', { class: 'page-head' }, el('h1', {}, 'اکانت‌ها')), el('div', { class: 'card flush' }, t.root));
