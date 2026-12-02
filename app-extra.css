@@ -78,3 +78,16 @@
 .dt { min-width: 100%; }
 .dlg-sub { font-size: 1rem; margin: 0 0 .5rem; }
 .dlg-sep { border: 0; border-top: 1px solid var(--border); margin: 1rem 0; }
+
+/* ---- dashboard: weekly performance */
+.wk-head { display: flex; justify-content: space-between; align-items: center; gap: .75rem; flex-wrap: wrap; margin-bottom: .75rem; }
+.wk-head .card-title { margin: 0; } .wk-nav { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
+.wk-range { padding: 0 .5rem; direction: ltr; unicode-bidi: plaintext; }
+.wk-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: .9rem; }
+.wk-box { border: 1px solid var(--border); border-radius: 14px; padding: .8rem 1rem; }
+.wk-box h3 { margin: 0 0 .6rem; font-size: .95rem; }
+.wk-nums { display: flex; flex-wrap: wrap; gap: .5rem 1.4rem; }
+.wk-num { min-width: 70px; } .wk-n { font-size: 1.7rem; font-weight: 800; line-height: 1.2; }
+.wk-num.ok .wk-n { color: var(--ok); } .wk-num.bad .wk-n { color: var(--err); } .wk-num.total .wk-n { color: var(--accent); }
+.wk-more { margin-top: .6rem; } .wk-more summary { cursor: pointer; color: var(--accent); font-size: .88rem; }
+.wk-names { display: flex; flex-wrap: wrap; gap: .3rem .9rem; margin-top: .5rem; max-height: 220px; overflow: auto; font-size: .88rem; }

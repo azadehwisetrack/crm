@@ -96,7 +96,10 @@ export const api = {
   // ---- sales status of a product on an account
   activeProducts: () => q(sb.from('products').select('id,name').eq('active', true).order('id')),
   accountOpps: (accountId) => q(sb.from('opportunities').select('id,product_id,stage').eq('account_id', accountId)),
-  setProductStatus: (account_id, product_id, stage) => w(sb.from('opportunities').upsert({ account_id, product_id, stage }, { onConflict: 'account_id,product_id' })),
+  // closed_at is sent too: when the row is brand new (insert) the database trigger does not run, and the weekly report counts wins by closed_at.
+  setProductStatus: (account_id, product_id, stage) => w(sb.from('opportunities').upsert({ account_id, product_id, stage, closed_at: stage === 'Won' || stage === 'Lost' ? new Date().toISOString() : null }, { onConflict: 'account_id,product_id' })),
+  // Weekly performance (Saturday..Friday) of the week containing `day` (ISO date, default = this week).
+  weeklyReport: (day = null) => q(sb.rpc('rpc_weekly_report', day ? { p_day: day } : {})),
 
   // ---- tasks
   tasksPage: async (statusId, page) => {

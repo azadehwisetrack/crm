@@ -1,12 +1,53 @@
-import { el, toastError } from './ui.js';
+import { el, clear, toastError } from './ui.js';
 import { icon } from './icons.js';
 import { api } from './api.js';
 import { loadLists } from './lists.js';
 import { dataTable } from './datatable.js';
 import { taskColumns, taskRowClass } from './tasks-ui.js';
-import { todayTehran, formatDate, weekdayName } from './jalali.js';
+import { todayTehran, formatDate, weekdayName, addDays } from './jalali.js';
 
 const stat = (iconName, cls, value, text) => el('div', { class: 'stat ' + cls }, el('div', { class: 'stat-icon' }, icon(iconName, 22)), el('div', {}, el('div', { class: 'stat-value' }, String(value ?? 0)), el('div', { class: 'muted' }, text)));
+
+// "عملکرد هفته": wins per product, meetings (done / cancelled) and brand-new touched accounts for one week (Saturday..Friday).
+function weeklyReportCard() {
+  let anchor = null;                          // null = this week, otherwise the ISO date of the shown week's Saturday
+  const range = el('b', { class: 'wk-range' });
+  const body = el('div', { class: 'wk-body' });
+  const mk = (label, ic, fn) => { const b = el('button', { type: 'button', class: 'btn ghost', 'aria-label': label }, ic ? icon(ic, 16) : null, label); b.addEventListener('click', fn); return b; };
+  let shownFrom = null;
+  const prev = mk('هفتهٔ قبل', 'right', () => { anchor = addDays(shownFrom, -7); load(); });
+  const next = mk('هفتهٔ بعد', 'left', () => { anchor = addDays(shownFrom, 7); load(); });
+  const cur = mk('هفتهٔ جاری', null, () => { anchor = null; load(); });
+  const card = el('div', { class: 'card' }, el('div', { class: 'wk-head' }, el('h2', { class: 'card-title' }, 'عملکرد هفته'), el('div', { class: 'wk-nav' }, prev, range, next, cur)), body);
+
+  const num = (label, n, cls = '') => el('div', { class: 'wk-num ' + cls }, el('div', { class: 'wk-n' }, String(n ?? 0)), el('div', { class: 'muted small' }, label));
+  function draw(r) {
+    shownFrom = r.from;
+    range.textContent = `${formatDate(r.from)} تا ${formatDate(r.to)}`;
+    const wonTotal = (r.won || []).reduce((s, x) => s + x.n, 0);
+    const m = r.meetings || {};
+    const names = r.new_accounts || [];
+    const more = el('details', { class: 'wk-more' }, el('summary', {}, 'نمایش نام اکانت‌ها'),
+      el('div', { class: 'wk-names' }, names.map((a) => el('a', { href: '#/account/' + a.id }, a.name))));
+    clear(body);
+    body.append(
+      el('div', { class: 'wk-grid' },
+        el('section', { class: 'wk-box' }, el('h3', {}, 'پیروزی‌های این هفته'),
+          el('div', { class: 'wk-nums' }, ...(r.won || []).map((x) => num(x.product, x.n)), num('جمع', wonTotal, 'total'))),
+        el('section', { class: 'wk-box' }, el('h3', {}, 'جلسات این هفته'),
+          el('div', { class: 'wk-nums' }, num('انجام‌شده', m.done, 'ok'), num('کنسل‌شده', m.cancelled, 'bad'), num('هنوز انجام نشده', m.todo))),
+        el('section', { class: 'wk-box' }, el('h3', {}, 'اکانت‌های جدید تاچ‌شده'),
+          el('div', { class: 'wk-nums' }, num('اکانتی که قبلاً کاری نداشت', r.new_touched)), names.length ? more : null)),
+      el('p', { class: 'muted small' }, 'هفته از شنبه تا جمعه است. پیروزی بر اساس تاریخ تغییر وضعیت به «پیروزی» حساب می‌شود (پیروزی‌های قدیمی بدون تاریخ شمرده نمی‌شوند). جلسه یعنی کاری از نوع «جلسه» با تاریخ همین هفته. اکانت جدید تاچ‌شده یعنی اکانتی که در این هفته (تا امروز) برایش کار غیرکنسل ثبت شده و پیش از این هفته هیچ کاری نداشته است.'));
+  }
+  async function load() {
+    body.replaceChildren(el('p', { class: 'muted' }, 'در حال بارگذاری…'));
+    try { draw(await api.weeklyReport(anchor)); }
+    catch (e) { toastError(e); body.replaceChildren(el('p', { class: 'error' }, 'بارگذاری گزارش ناموفق بود.')); }
+  }
+  load();
+  return card;
+}
 
 export async function renderDashboard(view) {
   const stats = el('div', { class: 'stats' });
@@ -17,6 +58,7 @@ export async function renderDashboard(view) {
   });
   const today = todayTehran();
   view.append(el('div', { class: 'page-head' }, el('h1', {}, 'داشبورد'), el('span', { class: 'muted' }, `${weekdayName(today)} ${formatDate(today)}`)), stats,
+    weeklyReportCard(),
     el('div', { class: 'card flush' }, el('h2', { class: 'card-title' }, 'کارهای امروز'), t.root));
   function drawStats(d) {
     const x = d || {};
