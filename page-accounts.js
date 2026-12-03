@@ -4,7 +4,7 @@ import { api } from './api.js';
 import { loadLists } from './lists.js';
 import { dataTable } from './datatable.js';
 import { phoneCell } from './phone.js';
-import { accountEdit, accountFieldEdit } from './edits.js';
+import { accountEdit, accountFieldEdit, textBulk, accountFieldBulk } from './edits.js';
 import { openAccountDialog } from './dlg-account.js';
 import { openImportDialog } from './import-dialog.js';
 import { deleteAccount } from './delete-dialogs.js';
@@ -18,13 +18,14 @@ export async function renderAccounts(view) {
   const t = dataTable({
     id: 'accounts', title: 'اکانت‌ها', defaultSort: { key: 'name', dir: 'asc' }, emptyText: 'هنوز اکانتی تعریف نشده است.', actions: [add, prodImp],
     onImport: () => openImportDialog('accounts', { onDone: load }),
+    onBulk: (rows, patch) => api.bulkUpdateAccounts(rows.map((r) => r.id), patch),
     columns: [
       { key: 'name', title: 'عنوان', width: 240, value: (a) => a.name, render: (a) => el('a', { href: '#/account/' + a.id }, a.name), edit: accountEdit('name', { required: true }) },
-      { key: 'phone', title: 'تلفن', width: 140, value: (a) => a.landline, render: (a) => (a.landline ? phoneCell(a.landline) : '—'), edit: accountEdit('landline', { num: true }) },
-      { key: 'city', title: 'شهر', width: 120, value: (a) => a.city, edit: accountEdit('city') },
-      { key: 'district', title: 'منطقه', width: 120, value: (a) => a.district, edit: accountEdit('district') },
-      { key: 'address', title: 'آدرس', width: 280, value: (a) => a.address, edit: accountEdit('address', { type: 'textarea' }) },
-      { key: 'field', title: 'حوزه فعالیت', width: 150, value: (a) => a.activity_fields?.name, edit: accountFieldEdit(lists.fields || []) },
+      { key: 'phone', title: 'تلفن', width: 140, value: (a) => a.landline, render: (a) => (a.landline ? phoneCell(a.landline) : '—'), edit: accountEdit('landline', { num: true }), bulk: textBulk('landline') },
+      { key: 'city', title: 'شهر', width: 120, value: (a) => a.city, edit: accountEdit('city'), bulk: textBulk('city') },
+      { key: 'district', title: 'منطقه', width: 120, value: (a) => a.district, edit: accountEdit('district'), bulk: textBulk('district') },
+      { key: 'address', title: 'آدرس', width: 280, value: (a) => a.address, edit: accountEdit('address', { type: 'textarea' }), bulk: textBulk('address', { type: 'textarea' }) },
+      { key: 'field', title: 'حوزه فعالیت', width: 150, value: (a) => a.activity_fields?.name, edit: accountFieldEdit(lists.fields || []), bulk: accountFieldBulk(lists.fields || []) },
       { key: 'open', title: '', width: 90, noSort: true, noFilter: true, noExport: true, value: () => '',
         render: (a) => {
           const open = el('a', { class: 'icon-btn', href: '#/account/' + a.id, title: 'باز کردن صفحهٔ اکانت', 'aria-label': 'باز کردن صفحهٔ اکانت' }, icon('left', 16));

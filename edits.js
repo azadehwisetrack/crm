@@ -52,3 +52,14 @@ export const personEdit = (field, { required = false } = {}) => ({
     return { [field]: value };
   },
 });
+
+// Bulk-edit definitions (column.bulk): { type, options?, hint?, apply(value) -> { db: patch for the database, local: patch for the table row } }
+export const textBulk = (field, { type = 'text' } = {}) => ({
+  type, hint: 'اگر خالی بگذارید، مقدار این ستون در ردیف‌های انتخاب‌شده پاک می‌شود.',
+  apply: (v) => { const val = clean(v); return { db: { [field]: val }, local: { [field]: val } }; },
+});
+export const accountFieldBulk = (fields) => ({
+  type: 'select',
+  options: () => [{ value: '', label: '— خالی (پاک کردن) —' }, ...fields.map((f) => ({ value: f.id, label: f.name }))],
+  apply: (v) => { const id = v ? Number(v) : null; const f = fields.find((x) => x.id === id); return { db: { field_id: id }, local: { field_id: id, activity_fields: f ? { name: f.name } : null } }; },
+});

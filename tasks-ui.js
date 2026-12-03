@@ -32,6 +32,14 @@ export function taskColumns({ statuses = [], lists = {}, omit = [], onChanged, o
       return { [idKey]: id, [nameKey]: it?.name ?? null, ...(kindKey ? { [kindKey]: it?.kind ?? null } : {}) };
     },
   });
+  const listBulk = (items, idKey, nameKey, kindKey) => ({
+    type: 'select',
+    options: () => [{ value: '', label: '— خالی (پاک کردن) —' }, ...items.map((x) => ({ value: x.id, label: x.name }))],
+    apply: (v) => {
+      const id = v ? Number(v) : null, it = items.find((x) => x.id === id);
+      return { db: { [idKey]: id }, local: { [idKey]: id, [nameKey]: it?.name ?? null, ...(kindKey ? { [kindKey]: it?.kind ?? null } : {}) } };
+    },
+  });
   const edit = onEdit || ((r) => openTaskDialog({ task: r, onSaved }));
   const copy = onCopy || ((r) => openTaskDialog({ copyFrom: r, onSaved }));
 
@@ -52,15 +60,19 @@ export function taskColumns({ statuses = [], lists = {}, omit = [], onChanged, o
     { key: 'mobile', title: 'موبایل شخص', width: 150, value: (r) => r.person_mobile, render: (r) => phoneCell(r.person_mobile) },
     { key: 'district', title: 'منطقه', width: 110, value: (r) => r.account_district },
     { key: 'description', title: 'شرح', width: 260, cls: 'note', value: (r) => r.description,
+      bulk: { type: 'textarea', hint: 'اگر خالی بگذارید، شرح ردیف‌های انتخاب‌شده پاک می‌شود.', apply: (v) => { const d = faText(v) || null; return { db: { description: d }, local: { description: d } }; } },
       edit: { type: 'textarea', getValue: (r) => r.description || '', save: async (r, v) => { const d = faText(v) || null; await upd(r, { description: d }); return { description: d }; } } },
     { key: 'date', title: 'تاریخ', width: 110, cls: 'nowrap', value: (r) => r.due_date, text: (r) => formatDate(r.due_date),
+      bulk: { type: 'date', apply: (iso) => ({ db: { due_date: iso }, local: { due_date: iso } }) },
       edit: { type: 'date', required: true, getValue: (r) => r.due_date, save: async (r, iso) => { await upd(r, { due_date: iso }); return { due_date: iso }; } } },
     { key: 'time', title: 'ساعت', width: 80, cls: 'nowrap', value: (r) => String(r.due_time).slice(0, 5),
+      bulk: { type: 'time', apply: (tm) => ({ db: { due_time: tm }, local: { due_time: tm } }) },
       edit: { type: 'time', getValue: (r) => String(r.due_time).slice(0, 5), save: async (r, tm) => { await upd(r, { due_time: tm }); return { due_time: tm }; } } },
-    { key: 'type', title: 'نوع', width: 100, value: (r) => r.type_name, edit: listEdit(types, 'type_id', 'type_name', 'type_kind') },
-    { key: 'user', title: 'کاربر', width: 120, value: (r) => r.user_name, edit: listEdit(users, 'user_id', 'user_name') },
-    { key: 'status', title: 'وضعیت', width: 150, value: (r) => r.status_name, render: (r, ctx) => statusCell(r, ctx) },
-    { key: 'bell', title: 'یادآوری', width: 90, noExport: false, value: (r) => (r.reminder ? 'روشن' : 'خاموش'), render: (r, ctx) => bellCell(r, ctx) },
+    { key: 'type', title: 'نوع', width: 100, value: (r) => r.type_name, edit: listEdit(types, 'type_id', 'type_name', 'type_kind'), bulk: listBulk(types, 'type_id', 'type_name', 'type_kind') },
+    { key: 'user', title: 'کاربر', width: 120, value: (r) => r.user_name, edit: listEdit(users, 'user_id', 'user_name'), bulk: listBulk(users, 'user_id', 'user_name') },
+    { key: 'status', title: 'وضعیت', width: 150, value: (r) => r.status_name, render: (r, ctx) => statusCell(r, ctx), bulk: listBulk(sts, 'status_id', 'status_name', 'status_kind') },
+    { key: 'bell', title: 'یادآوری', width: 90, noExport: false, value: (r) => (r.reminder ? 'روشن' : 'خاموش'), render: (r, ctx) => bellCell(r, ctx),
+      bulk: { type: 'select', options: [{ value: '1', label: 'روشن' }, { value: '0', label: 'خاموش' }], apply: (v) => ({ db: { reminder: v === '1' }, local: { reminder: v === '1' } }) } },
     { key: 'edit', title: '', width: 120, noSort: true, noFilter: true, noExport: true, value: () => '',
       render: (r) => {
         const b = (name, label, fn) => { const x = el('button', { type: 'button', class: 'icon-btn', title: label, 'aria-label': label }, icon(name, 16)); x.addEventListener('click', () => fn(r)); return x; };

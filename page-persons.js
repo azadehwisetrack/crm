@@ -3,7 +3,7 @@ import { icon } from './icons.js';
 import { api } from './api.js';
 import { dataTable } from './datatable.js';
 import { phoneCell } from './phone.js';
-import { personEdit } from './edits.js';
+import { personEdit, textBulk } from './edits.js';
 import { openPersonDialog } from './dlg-person.js';
 import { openImportDialog } from './import-dialog.js';
 import { deletePerson } from './delete-dialogs.js';
@@ -15,11 +15,12 @@ export async function renderPersons(view) {
   const t = dataTable({
     id: 'persons', title: 'اشخاص', defaultSort: { key: 'last', dir: 'asc' }, emptyText: 'هنوز شخصی تعریف نشده است.', actions: [add],
     onImport: () => openImportDialog('persons', { onDone: load }),
+    onBulk: (rows, patch) => api.bulkUpdatePersons(rows.map((r) => r.id), patch),
     columns: [
       { key: 'first', title: 'نام', width: 130, value: (p) => p.first_name, edit: personEdit('first_name') },
       { key: 'last', title: 'نام خانوادگی', width: 160, value: (p) => p.last_name, edit: personEdit('last_name', { required: true }) },
       { key: 'mobile', title: 'شماره موبایل', width: 150, value: (p) => p.mobile, render: (p) => phoneCell(p.mobile), edit: personEdit('mobile') },
-      { key: 'job', title: 'عنوان شغلی', width: 150, value: (p) => p.job_title, edit: personEdit('job_title') },
+      { key: 'job', title: 'عنوان شغلی', width: 150, value: (p) => p.job_title, edit: personEdit('job_title'), bulk: textBulk('job_title') },
       { key: 'accounts', title: 'اکانت', width: 240, value: (p) => accountsOf(p).map((a) => a.name).join('، '),
         render: (p) => { const a = accountsOf(p); return a.length ? a.map((x, i) => [i ? '، ' : '', el('a', { href: '#/account/' + x.id }, x.name)]) : '—'; } },
       { key: 'edit', title: '', width: 90, noSort: true, noFilter: true, noExport: true, value: () => '',

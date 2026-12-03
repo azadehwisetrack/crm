@@ -83,6 +83,7 @@ export async function renderAccount(view, { params }) {
     const tt = dataTable({
       id: 'account-tasks', title: 'کارهای ' + account.name, rows: tasks, actions: [addT], emptyText: 'کاری برای این اکانت ثبت نشده است.', defaultSort: { key: 'date', dir: 'desc' }, rowClass: taskRowClass(),
       columns: taskColumns({ statuses: lists.statuses, lists, omit: ['account', 'district'], onSaved: load }),
+      onBulk: (rows, patch) => api.bulkUpdateTasks(rows.map((r) => r.id), patch),
     });
     view.append(el('div', { class: 'card flush' }, el('h2', { class: 'card-title' }, 'کارها'), tt.root));
   }

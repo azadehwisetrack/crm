@@ -14,6 +14,7 @@ export async function renderTasks(view) {
     id: 'tasks', title: 'کارها', defaultSort: { key: 'date', dir: 'desc' }, emptyText: 'هنوز کاری ثبت نشده است.', actions: [add],
     onImport: () => openImportDialog('tasks', { onDone: load }), rowClass: taskRowClass(), chips: taskChips(),
     columns: taskColumns({ statuses: lists.statuses, lists, onSaved: load }),
+    onBulk: (rows, patch) => api.bulkUpdateTasks(rows.map((r) => r.id), patch),
   });
   view.append(el('div', { class: 'page-head' }, el('h1', {}, 'کارها')), el('div', { class: 'card flush' }, t.root));
   add.addEventListener('click', () => openTaskDialog({ onSaved: load }));

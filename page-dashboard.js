@@ -55,6 +55,7 @@ export async function renderDashboard(view) {
   const t = dataTable({
     id: 'tasks-today', title: 'کارهای امروز', defaultSort: { key: 'time', dir: 'asc' }, emptyText: 'برای امروز کاری ثبت نشده است.', rowClass: taskRowClass(),
     columns: taskColumns({ statuses: lists.statuses, lists, omit: ['date'], onChanged: loadStats, onSaved: load }),
+    onBulk: (rows, patch) => api.bulkUpdateTasks(rows.map((r) => r.id), patch),
   });
   const today = todayTehran();
   view.append(el('div', { class: 'page-head' }, el('h1', {}, 'داشبورد'), el('span', { class: 'muted' }, `${weekdayName(today)} ${formatDate(today)}`)), stats,

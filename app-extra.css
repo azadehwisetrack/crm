@@ -101,3 +101,9 @@ button.danger-btn, button.danger-btn:hover { background: var(--err); border-colo
 .bell-toggle.on, .bell-toggle.on:hover { background: var(--warn-bg); color: var(--warn); border-color: var(--warn); font-weight: 600; }
 .toast.reminder { background: var(--surface); color: var(--text); border: 2px solid var(--warn); max-width: 460px; width: 100%; display: flex; flex-direction: column; gap: .4rem; }
 .reminder-text { line-height: 1.6; }
+
+/* ---- bulk selection */
+.dt th.sel-th, .dt td.sel-cell { text-align: center; padding-inline: .25rem; }
+.dt .sel-cb, .dt th.sel-th input { width: 1.05rem; height: 1.05rem; cursor: pointer; accent-color: var(--accent); }
+.dt tbody tr.selected td { background: var(--accent-soft) !important; }
+.dt-selbar { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; padding: .55rem 1rem; background: var(--accent-soft); border-block: 1px solid var(--border); }

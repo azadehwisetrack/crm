@@ -16,18 +16,24 @@ import { attachDatePicker } from './calendar.js';
 // column: { key, title, value(row), text?(row), render?(row, ctx), width?, cls?, noSort?, noFilter?, noExport?, hiddenByDefault?,
 //           edit?: { type: 'text'|'textarea'|'date'|'time'|'select', getValue?(row), options?(row), required?, num?, canEdit?(row), save(row, value) -> patch } }
 // chip: { key, label, cls?, test(row) }
-const NUM_W = 52;
+const NUM_W = 52, SEL_W = 42;
 const EMPTY = '(خالی)';
 const COLL = new Intl.Collator('fa');
 const COLL_NUM = new Intl.Collator('fa', { numeric: true });
 const cmpText = (a, b) => (a === '' ? 1 : b === '' ? -1 : COLL_NUM.compare(String(a), String(b)));
 
-export function dataTable({ id, title = '', columns, rows = [], actions = [], onImport = null, onRowClick = null, rowClass = null, chips = [], emptyText = 'موردی وجود ندارد.', defaultSort = null, exportName = null }) {
+export function dataTable({ id, title = '', columns, rows = [], actions = [], onImport = null, onBulk = null, onRowClick = null, rowClass = null, chips = [], emptyText = 'موردی وجود ندارد.', defaultSort = null, exportName = null }) {
   let data = rows, page = 0;
   const prefKey = 'table:' + id;
   const P = () => getPref(prefKey, {}) || {};
   const save = (patch) => setPref(prefKey, { ...P(), ...patch });
   const byKey = new Map(columns.map((c) => [c.key, c]));
+  // Bulk edit: tick rows (one by one, shift+click for a range, or the header box = every row of the current filter, all pages),
+  // then "ویرایش گروهی" sets one column to one value on all ticked rows. Needs column.bulk and the table option onBulk(rows, dbPatch).
+  const bulkOn = !!onBulk && columns.some((c) => c.bulk);
+  const sel = new Set();                              // ids of ticked rows (always a subset of the rows that pass the filter)
+  let headCb = null, lastIdx = -1, curSlice = [];
+  const leadCells = bulkOn ? 2 : 1, leadW = () => NUM_W + (bulkOn ? SEL_W : 0);
   let sort = P().sort || defaultSort;
   let quick = P().quick || '';
   let chipKey = chips.some((c) => c.key === P().chip) ? P().chip : null;
@@ -150,9 +156,16 @@ export function dataTable({ id, title = '', columns, rows = [], actions = [], on
     clear(thead);
     table.className = 'dt' + (P().density === 'compact' ? ' dense' : '');
     const live = {}; cols.forEach((c) => { live[c.key] = widthOf(c); });
-    const setTotal = () => { table.style.width = NUM_W + cols.reduce((n, c) => n + live[c.key], 0) + 'px'; };
+    const setTotal = () => { table.style.width = leadW() + cols.reduce((n, c) => n + live[c.key], 0) + 'px'; };
     setTotal();
     const tr = el('tr');
+    if (bulkOn) {
+      const sth = el('th', { class: 'sel-th' });
+      sth.style.width = SEL_W + 'px';
+      headCb = el('input', { type: 'checkbox', 'aria-label': 'انتخاب همهٔ ردیف‌های نتیجه (همهٔ صفحه‌ها)', title: 'انتخاب همهٔ ردیف‌های نتیجه (همهٔ صفحه‌ها)' });
+      headCb.addEventListener('click', () => toggleAll(headCb.checked));
+      sth.append(headCb); tr.append(sth);
+    }
     const nth = el('th', { class: 'num-th', title: 'شمارهٔ ردیف' }, el('span', { class: 'th-label' }, '#'));
     nth.style.width = NUM_W + 'px';
     tr.append(nth);
@@ -194,7 +207,7 @@ export function dataTable({ id, title = '', columns, rows = [], actions = [], on
     td.append(...(parts.length ? parts : ['—']));
   }
   function applyRowClass(tr, r) {
-    tr.className = [rowClass ? rowClass(r) : '', onRowClick ? 'clickable' : ''].filter(Boolean).join(' ');
+    tr.className = [rowClass ? rowClass(r) : '', onRowClick ? 'clickable' : '', sel.has(r.id) ? 'selected' : ''].filter(Boolean).join(' ');
   }
   // Re-renders one row in place after an edit (cells that are currently being edited are left alone).
   function refreshRow(r) {
@@ -202,7 +215,7 @@ export function dataTable({ id, title = '', columns, rows = [], actions = [], on
     const tr = trOf.get(r);
     if (!tr) return;
     const cols = visible();
-    [...tr.children].slice(1).forEach((td, i) => { if (!td.dataset.editing && cols[i]) fillCell(td, cols[i], r); });
+    [...tr.children].slice(leadCells).forEach((td, i) => { if (!td.dataset.editing && cols[i]) fillCell(td, cols[i], r); });
     applyRowClass(tr, r);
     drawChips();
   }
@@ -214,10 +227,22 @@ export function dataTable({ id, title = '', columns, rows = [], actions = [], on
     clear(tbody); trOf.clear();
     const start = page * size();
     const slice = rowsAll.slice(start, start + size());
-    if (!rowsAll.length) tbody.append(el('tr', {}, el('td', { colspan: cols.length + 1, class: 'dt-empty' }, data.length ? 'موردی با این فیلتر پیدا نشد.' : emptyText)));
+    curSlice = slice; lastIdx = -1;
+    if (sel.size) { const ids = new Set(rowsAll.map((r) => r.id)); for (const id of [...sel]) if (!ids.has(id)) sel.delete(id); }   // rows hidden by a filter lose their tick
+    if (!rowsAll.length) tbody.append(el('tr', {}, el('td', { colspan: cols.length + leadCells, class: 'dt-empty' }, data.length ? 'موردی با این فیلتر پیدا نشد.' : emptyText)));
     slice.forEach((r, i) => {
       const tr = el('tr');
       rowOf.set(tr, r); trOf.set(r, tr);
+      if (bulkOn) {
+        const cb = el('input', { type: 'checkbox', class: 'sel-cb', 'aria-label': 'انتخاب ردیف', checked: sel.has(r.id) });
+        cb.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const set = (row) => { if (cb.checked) sel.add(row.id); else sel.delete(row.id); };
+          if (e.shiftKey && lastIdx >= 0 && lastIdx !== i) { for (let k = Math.min(lastIdx, i); k <= Math.max(lastIdx, i); k++) set(curSlice[k]); } else set(r);
+          lastIdx = i; paintSel(); drawSelBar();
+        });
+        tr.append(el('td', { class: 'sel-cell' }, cb));
+      }
       tr.append(el('td', { class: 'num-cell' }, String(start + i + 1)));
       for (const c of cols) {
         const td = el('td', { class: [c.cls, c.edit ? 'editable' : ''].filter(Boolean).join(' ') || null, 'data-col': c.key, tabindex: c.edit ? '0' : null });
@@ -235,6 +260,7 @@ export function dataTable({ id, title = '', columns, rows = [], actions = [], on
     countEl.classList.toggle('filtered', rowsAll.length !== data.length);
     clearBtn.hidden = !hasFilters();
     drawChips();
+    paintSel(); drawSelBar();
   }
 
   // ---------- chips (clickable quick filters above the table)
@@ -368,6 +394,7 @@ export function dataTable({ id, title = '', columns, rows = [], actions = [], on
   tbody.addEventListener('click', (e) => {
     const td = e.target.closest && e.target.closest('td');
     if (!td || !tbody.contains(td) || (e.target.closest('a,button,select,input,textarea,label'))) return;
+    if (td.classList.contains('sel-cell')) { td.querySelector('input')?.click(); return; }
     const r = rowOf.get(td.parentElement);
     if (!r) return;
     if (editable(td)) { startEdit(td); return; }
@@ -376,6 +403,87 @@ export function dataTable({ id, title = '', columns, rows = [], actions = [], on
   tbody.addEventListener('keydown', (e) => {
     if (e.target.tagName === 'TD' && (e.key === 'Enter' || e.key === 'F2') && editable(e.target)) { e.preventDefault(); startEdit(e.target); }
   });
+
+  // ---------- bulk selection + bulk edit
+  function paintSel() {
+    if (!bulkOn) return;
+    for (const [r, tr] of trOf) {
+      const on = sel.has(r.id), cb = tr.querySelector('.sel-cb');
+      if (cb) cb.checked = on;
+      tr.classList.toggle('selected', on);
+    }
+    if (headCb) { const total = processed().length; headCb.checked = total > 0 && sel.size === total; headCb.indeterminate = sel.size > 0 && sel.size < total; }
+  }
+  function toggleAll(on) {
+    for (const r of processed()) { if (on) sel.add(r.id); else sel.delete(r.id); }
+    paintSel(); drawSelBar();
+  }
+  const selBar = el('div', { class: 'dt-selbar', hidden: true, role: 'region', 'aria-label': 'ردیف‌های انتخاب‌شده' });
+  function drawSelBar() {
+    if (!bulkOn) return;
+    selBar.hidden = sel.size === 0;
+    if (!sel.size) return;
+    clear(selBar);
+    const total = processed().length;
+    const btn = (cls, ic, label, fn) => { const b = el('button', { type: 'button', class: 'btn ' + cls }, ic ? icon(ic, 16) : null, label); b.addEventListener('click', fn); return b; };
+    selBar.append(el('b', {}, `${sel.size} ردیف انتخاب شده`));
+    if (sel.size < total) selBar.append(btn('ghost', null, `انتخاب همهٔ ${total} ردیف نتیجه`, () => toggleAll(true)));
+    selBar.append(btn('primary', 'edit', 'ویرایش گروهی', openBulk), btn('ghost', 'x', 'لغو انتخاب', () => { sel.clear(); paintSel(); drawSelBar(); }));
+  }
+
+  function openBulk() {
+    const fields = columns.filter((c) => c.bulk);
+    const targets = processed().filter((r) => sel.has(r.id));
+    if (!targets.length) return;
+    const fieldSel = el('select', { 'aria-label': 'ستونی که ویرایش می‌شود' }, fields.map((c) => el('option', { value: c.key }, c.title)));
+    const host = el('div', { class: 'field' });
+    const err = el('div', { class: 'form-error error', role: 'alert' });
+    const ok = el('button', { type: 'submit', class: 'primary' }, `اعمال روی ${targets.length} ردیف`);
+    let read = () => ({ ok: true, value: '' }), picker = null;
+    function drawValue() {
+      const b = byKey.get(fieldSel.value).bulk, type = b.type || 'text';
+      if (picker) { picker.close(); picker = null; }
+      clear(host); err.textContent = '';
+      let input;
+      if (type === 'select') {
+        const opts = typeof b.options === 'function' ? b.options() : (b.options || []);
+        input = el('select', { 'aria-label': 'مقدار جدید' }, opts.map((o) => el('option', { value: o.value }, o.label)));
+        read = () => ({ ok: true, value: input.value });
+      } else if (type === 'date') {
+        input = el('input', { type: 'text', class: 'ltr', autocomplete: 'off', 'data-kind': 'num', placeholder: 'مثلاً 1405/09/10', 'aria-label': 'مقدار جدید' });
+        picker = attachDatePicker(input);
+        read = () => { if (!input.value.trim()) return { ok: false, error: 'تاریخ را وارد کنید.' }; const p = parseDateInput(input.value); return p.ok && p.iso ? { ok: true, value: p.iso } : { ok: false, error: p.error || 'تاریخ معتبر نیست.' }; };
+      } else if (type === 'time') {
+        input = el('input', { type: 'text', class: 'ltr', autocomplete: 'off', 'data-kind': 'num', placeholder: 'مثلاً 10:30', 'aria-label': 'مقدار جدید' });
+        read = () => { const p = parseTimeInput(input.value); return p.ok ? { ok: true, value: p.text } : { ok: false, error: p.error || 'ساعت معتبر نیست.' }; };
+      } else {
+        input = type === 'textarea' ? el('textarea', { rows: 3, 'aria-label': 'مقدار جدید' }) : el('input', { type: 'text', autocomplete: 'off', 'aria-label': 'مقدار جدید' });
+        read = () => ({ ok: true, value: input.value.trim() });
+      }
+      host.append(el('label', {}, 'مقدار جدید'), input, b.hint ? el('div', { class: 'muted small' }, b.hint) : null);
+      input.focus();
+    }
+    fieldSel.addEventListener('change', drawValue);
+    const form = el('form', { class: 'dform', novalidate: true },
+      el('p', { class: 'muted' }, `ستون و مقدار جدید را انتخاب کنید؛ روی ${targets.length} ردیف انتخاب‌شده اعمال می‌شود.`),
+      el('div', { class: 'field' }, el('label', {}, 'ستون'), fieldSel), host, err, el('div', { class: 'actions' }, ok));
+    const { close } = openDialog(`ویرایش گروهی — ${targets.length} ردیف`, form);
+    drawValue();
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault(); err.textContent = '';
+      const p = read();
+      if (!p.ok) { err.textContent = p.error; return; }
+      const { db, local } = byKey.get(fieldSel.value).bulk.apply(p.value);
+      ok.disabled = true;
+      try {
+        await onBulk(targets, db);
+        for (const r of targets) { Object.assign(r, local); rowText.delete(r); refreshRow(r); }
+        if (picker) picker.close();
+        close();
+        toast(`${targets.length} ردیف ویرایش شد.`, 'ok');
+      } catch (ex) { console.error(ex); err.textContent = ex.userMessage || friendlyError(ex); ok.disabled = false; }
+    });
+  }
 
   // ---------- toolbar, export, settings dialog
   function exportXlsx() {
@@ -434,7 +542,7 @@ export function dataTable({ id, title = '', columns, rows = [], actions = [], on
   const toolbar = el('div', { class: 'dt-toolbar' },
     el('div', { class: 'dt-search' }, icon('search', 16), search), countEl, clearBtn,
     el('div', { class: 'dt-tools' }, ...actions, onImport ? tbtn('upload', 'ورود از اکسل', onImport) : null, tbtn('download', 'خروجی اکسل', exportXlsx), tbtn('gear', 'تنظیمات جدول', openGear)));
-  const root = el('div', { class: 'dt-root' }, chipBar, toolbar, el('div', { class: 'table-wrap' }, table), foot);
+  const root = el('div', { class: 'dt-root' }, chipBar, toolbar, selBar, el('div', { class: 'table-wrap' }, table), foot);
   drawHead(); drawBody();
   return { root, setRows(r) { data = r; dirty(); drawBody(); }, refresh() { dirty(); drawHead(); drawBody(); }, getRows: processed };
 }

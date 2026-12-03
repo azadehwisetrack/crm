@@ -98,6 +98,11 @@ export const api = {
   accountOpps: (accountId) => q(sb.from('opportunities').select('id,product_id,stage').eq('account_id', accountId)),
   // closed_at is sent too: when the row is brand new (insert) the database trigger does not run, and the weekly report counts wins by closed_at.
   setProductStatus: (account_id, product_id, stage) => w(sb.from('opportunities').upsert({ account_id, product_id, stage, closed_at: stage === 'Won' || stage === 'Lost' ? new Date().toISOString() : null }, { onConflict: 'account_id,product_id' })),
+  // ---- bulk edit: ids + a patch (only the keys present are changed), returns how many rows were updated
+  bulkUpdateTasks: (ids, patch) => rpcw(sb.rpc('rpc_bulk_update_tasks', { p_ids: ids, p_patch: patch })),
+  bulkUpdateAccounts: (ids, patch) => rpcw(sb.rpc('rpc_bulk_update_accounts', { p_ids: ids, p_patch: patch })),
+  bulkUpdatePersons: (ids, patch) => rpcw(sb.rpc('rpc_bulk_update_persons', { p_ids: ids, p_patch: patch })),
+
   // ---- deletion (database functions keep a recoverable copy in deletion_log)
   deleteTask: (id) => rpcw(sb.rpc('rpc_delete_task', { p_id: id })),
   accountUsage: (id) => q(sb.rpc('rpc_account_usage', { p_id: id })),
