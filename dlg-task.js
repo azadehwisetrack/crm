@@ -7,6 +7,7 @@ import { accountPicker } from './account-picker.js';
 import { todayTehran, formatTime } from './jalali.js';
 import { faText } from './normalize.js';
 import { deleteTask } from './delete-dialogs.js';
+import { getGcal, gcalUrl, downloadIcs, isEmail } from './gcal.js';
 import { ensureNotificationPermission } from './reminders.js';
 
 const personLabel = (p) => [[p.first_name, p.last_name].filter(Boolean).join(' '), p.mobile].filter(Boolean).join(' · ');
@@ -44,10 +45,28 @@ export async function openTaskDialog({ task = null, copyFrom = null, account = n
   // Alarm bell: remind the responsible user at the date and time above.
   let reminder = !!src?.reminder;
   const bell = el('button', { type: 'button', class: 'bell-toggle', 'aria-pressed': String(reminder) }, icon('bell', 18), el('span', {}, ''));
-  const drawBell = () => { bell.classList.toggle('on', reminder); bell.setAttribute('aria-pressed', String(reminder)); bell.lastChild.textContent = reminder ? 'یادآوری روشن است' : 'یادآوری خاموش است'; };
+  const drawBell = () => { drawGcal(); bell.classList.toggle('on', reminder); bell.setAttribute('aria-pressed', String(reminder)); bell.lastChild.textContent = reminder ? 'یادآوری روشن است' : 'یادآوری خاموش است'; };
   bell.addEventListener('click', async () => { reminder = !reminder; drawBell(); if (reminder) await ensureNotificationPermission(); });
-  drawBell();
   const bellHint = el('p', { class: 'muted small' }, 'با روشن بودن زنگوله، در تاریخ و ساعت بالا به «کاربر» این کار اعلان داده می‌شود (وقتی برنامه در مرورگر باز باشد).');
+  // Optional Google Calendar (each user turns it on in their profile and chooses any e-mail).
+  const gcalBox = el('div', { class: 'gcal-box' });
+  function drawGcal() {
+    gcalBox.replaceChildren();
+    if (!reminder) return;
+    const g = getGcal();
+    if (!g.enabled || !isEmail(g.email)) { gcalBox.append(el('p', { class: 'muted small' }, 'برای ساختن آلارم در گوگل کلندر، در «پروفایل ← گوگل کلندر» آن را فعال کنید.')); return; }
+    const snap = () => {
+      const d = date.value(), tm = time.value();
+      if (!d.ok || !d.iso || !tm.ok) return null;
+      return { id: task?.id, account_name: picker.input.value.trim() || task?.account_name, person_name: personSel.value ? personSel.selectedOptions[0]?.textContent : '', description: desc.value, due_date: d.iso, due_time: tm.text };
+    };
+    const open = el('button', { type: 'button', class: 'btn' }, icon('calendar', 16), 'افزودن به گوگل کلندر');
+    const ics = el('button', { type: 'button', class: 'btn ghost' }, 'دانلود فایل تقویم (ICS)');
+    open.addEventListener('click', () => { const s = snap(); if (!s) { err.textContent = 'ابتدا تاریخ و ساعت را درست وارد کنید.'; return; } window.open(gcalUrl(s, g.email), '_blank', 'noopener'); });
+    ics.addEventListener('click', () => { const s = snap(); if (!s) { err.textContent = 'ابتدا تاریخ و ساعت را درست وارد کنید.'; return; } downloadIcs(s); });
+    gcalBox.append(el('p', { class: 'muted small' }, `تقویم گوگل: ${g.email}`), el('div', { class: 'actions' }, open, ics));
+  }
+  drawBell();
 
   const err = el('div', { class: 'form-error error', role: 'alert' });
   const btn = el('button', { type: 'submit', class: 'primary' }, edit ? 'ذخیره' : 'ایجاد کار');
@@ -58,7 +77,7 @@ export async function openTaskDialog({ task = null, copyFrom = null, account = n
     el('div', { class: 'grid2' }, date.root, time.root),
     el('div', { class: 'grid2' }, field('نوع', typeSel).root, field('کاربر', userSel).root),
     field('وضعیت', statusSel).root,
-    el('div', { class: 'field' }, bell, bellHint),
+    el('div', { class: 'field' }, bell, bellHint, gcalBox),
     err, el('div', { class: 'actions' }, btn, copyBtn, delBtn));
   const { close } = openDialog(edit ? 'ویرایش کار' : copyFrom ? 'کار جدید (کپی)' : 'کار جدید', form);
   (accountId0 ? desc : picker.input).focus();

@@ -85,6 +85,8 @@ export const api = {
   },
   // Who already owns this mobile number (used to explain a duplicate-mobile error).
   personByMobile: (mobile) => q(sb.from('contacts').select('first_name,last_name').eq('mobile', mobile).maybeSingle()),
+  // Active accounts a person belongs to: [{ id, name }]
+  personLinks: async (personId) => (await q(sb.from('account_contacts').select('accounts(id,name)').eq('contact_id', personId).eq('status', 'active'))).map((r) => r.accounts).filter(Boolean),
   createPerson: (row) => w(sb.from('contacts').insert(row).select('id').single()),
   updatePerson: (id, patch) => w(sb.from('contacts').update(patch).eq('id', id).select('id').single()),
   // A person belongs to one account in the UI: archive other links, then link (or leave unlinked).
@@ -113,6 +115,8 @@ export const api = {
   myReminders: (taskUserId, fromIso, toIso) => q(sb.from('v_tasks').select('id,account_id,account_name,description,due_date,due_time,status_kind,person_name')
     .eq('user_id', taskUserId).eq('reminder', true).or(`and(due_date.gte.${fromIso},due_date.lte.${toIso})`)),
 
+  // The rows behind a number of the weekly report. kind: won | meetings | new_touched
+  weeklyDetail: (day, kind, product = null, status = null) => q(sb.rpc('rpc_weekly_detail', { p_day: day, p_kind: kind, p_product: product, p_status: status })),
   // Weekly performance (Saturday..Friday) of the week containing `day` (ISO date, default = this week).
   weeklyReport: (day = null) => q(sb.rpc('rpc_weekly_report', day ? { p_day: day } : {})),
 

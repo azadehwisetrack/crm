@@ -107,3 +107,21 @@ button.danger-btn, button.danger-btn:hover { background: var(--err); border-colo
 .dt .sel-cb, .dt th.sel-th input { width: 1.05rem; height: 1.05rem; cursor: pointer; accent-color: var(--accent); }
 .dt tbody tr.selected td { background: var(--accent-soft) !important; }
 .dt-selbar { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; padding: .55rem 1rem; background: var(--accent-soft); border-block: 1px solid var(--border); }
+
+/* ---- phone menu (call / SMS / WhatsApp / Bale): centered items, menu as wide as its widest item, no extra space */
+.pop-menu { width: max-content !important; min-width: 0 !important; max-width: calc(100vw - 16px); padding: .3rem; display: flex; flex-direction: column; gap: .15rem; box-sizing: border-box; }
+.pop-menu .pop-item { display: flex; align-items: center; justify-content: center; gap: .55rem; width: 100%; box-sizing: border-box; margin: 0; padding: .5rem 1rem; text-align: center; text-decoration: none; font: inherit; white-space: nowrap; line-height: 1.4; border: 0; background: transparent; color: inherit; border-radius: 8px; cursor: pointer; }
+.pop-menu .pop-item:hover, .pop-menu .pop-item:focus-visible { background: var(--hover); outline: none; }
+.pop-menu .pop-item .icon { flex: none; }
+
+/* ---- person dialog: accounts as removable chips */
+.link-chips { display: flex; flex-wrap: wrap; gap: .4rem; margin: .2rem 0 .6rem; }
+.link-chip { display: inline-flex; align-items: center; gap: .3rem; padding: .2rem .35rem .2rem .7rem; border-radius: 999px; background: var(--accent-soft); border: 1px solid var(--border); font-size: .9rem; }
+.chip-x { all: unset; display: inline-grid; place-items: center; width: 1.3rem; height: 1.3rem; border-radius: 50%; cursor: pointer; color: var(--muted); }
+.chip-x:hover, .chip-x:focus-visible { background: var(--err-bg); color: var(--err); }
+
+/* ---- weekly report: numbers are buttons; wide dialog for the detail list */
+button.wk-num { all: unset; display: block; min-width: 70px; padding: .2rem .5rem; border-radius: 10px; cursor: pointer; box-sizing: border-box; }
+button.wk-num:hover, button.wk-num:focus-visible { background: var(--accent-soft); outline: none; }
+.dialog.wide { width: min(1100px, 96vw); max-width: 96vw; }
+.gcal-box .actions { margin-top: .3rem; }

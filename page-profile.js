@@ -5,6 +5,8 @@ import * as auth from './auth.js';
 import { field, wireForm } from './fields.js';
 import { faText } from './normalize.js';
 import { shortcutEditor } from './shortcuts.js';
+import { getGcal, saveGcal, isEmail } from './gcal.js';
+import { flushPrefs } from './prefs.js';
 
 // Reads a picture, crops it to a centered square and shrinks it (small data URL, saved in the user's profile).
 function toAvatar(file) {
@@ -33,6 +35,27 @@ export const avatarNode = (profile, size = 40) => {
   if (profile.avatar) n.append(el('img', { src: profile.avatar, alt: '' })); else n.append(document.createTextNode((profile.display_name || '؟').trim().slice(0, 1)));
   return n;
 };
+
+// Optional Google Calendar link of THIS user: off by default; when on, any e-mail may be entered (not only the login e-mail).
+function gcalCard() {
+  const g = getGcal();
+  const on = el('input', { type: 'checkbox', checked: g.enabled, id: 'gcal-on' });
+  const email = el('input', { type: 'email', class: 'ltr', value: g.email, placeholder: 'example@gmail.com', autocomplete: 'off', 'aria-label': 'ایمیل گوگل' });
+  const err = el('div', { class: 'form-error error', role: 'alert' });
+  const btn = el('button', { type: 'submit', class: 'btn primary' }, 'ذخیره');
+  const form = el('form', { novalidate: true },
+    el('label', { class: 'gear-row', for: 'gcal-on' }, on, el('span', { class: 'grow' }, 'اتصال کارهای دارای زنگوله به گوگل کلندر من')),
+    field('ایمیل حساب گوگل (هر ایمیلی که می‌خواهید؛ لازم نیست همان ایمیل ورود باشد)', email).root,
+    el('p', { class: 'muted small' }, 'وقتی فعال باشد، در پنجرهٔ هر کارِ دارای زنگوله دکمهٔ «افزودن به گوگل کلندر» و «دانلود فایل تقویم» دیده می‌شود. آلارم در ساعت کار در گوگل کلندر زنگ می‌خورد. اگر فعالش نکنید، چیزی به گوگل فرستاده نمی‌شود.'),
+    err, el('div', { class: 'actions' }, btn));
+  wireForm(form, btn, err, async () => {
+    if (on.checked && !isEmail(email.value)) { err.textContent = 'ایمیل معتبر وارد کنید.'; email.focus(); return; }
+    saveGcal({ enabled: on.checked, email: email.value });
+    await flushPrefs();
+    toast(on.checked ? 'اتصال گوگل کلندر فعال شد.' : 'اتصال گوگل کلندر غیرفعال شد.', 'ok');
+  });
+  return el('div', { class: 'card' }, el('h2', { class: 'card-title' }, icon('calendar', 18), ' گوگل کلندر (اختیاری)'), form);
+}
 
 export async function renderProfile(view) {
   const p = auth.state.profile;
@@ -69,6 +92,7 @@ export async function renderProfile(view) {
     el('div', { class: 'card profile-head' }, avatarNode(p, 88), el('div', {}, el('h2', { class: 'card-title' }, p.display_name), el('div', { class: 'muted small' }, auth.state.session?.user?.email || '', p.is_admin ? ' · مدیر سیستم' : ''),
       el('div', { class: 'actions top-gap' }, pick, del, file), aErr)),
     el('div', { class: 'grid-cards' }, el('div', { class: 'card' }, el('h2', { class: 'card-title' }, 'نام نمایشی'), nForm), el('div', { class: 'card' }, el('h2', { class: 'card-title' }, 'تغییر رمز عبور'), pForm)),
+    gcalCard(),
     el('div', { class: 'card' }, el('h2', { class: 'card-title' }, icon('keyboard', 18), ' میانبرهای صفحه‌کلید'), shortcutEditor()),
     el('div', { class: 'card' }, el('h2', { class: 'card-title' }, icon('phone', 18), ' راهنمای تماس از رایانه'),
       el('p', { class: 'muted' }, 'دکمهٔ «تماس» کنار شمارهٔ موبایل، شماره را به برنامهٔ تماس دستگاه شما می‌دهد. برای اینکه از روی رایانه شماره روی گوشی شما بیفتد، یک‌بار گوشی را به رایانه وصل کنید: در ویندوز برنامهٔ «Phone Link» (Link to Windows) را روی رایانه و گوشی نصب و وارد کنید؛ در مک و آیفون، تماس iPhone Cellular Calls را در تنظیمات FaceTime فعال کنید. بعد از این اتصال یک‌بارهٔ سیستم‌عامل، کلیک روی «تماس» شماره را روی گوشی شما می‌اندازد. «پیام واتساپ» بدون ذخیره‌کردن شماره، گفتگو را باز می‌کند (واتساپ وب روی رایانه و برنامهٔ واتساپ روی موبایل).')));

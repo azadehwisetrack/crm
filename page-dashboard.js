@@ -5,6 +5,7 @@ import { loadLists } from './lists.js';
 import { dataTable } from './datatable.js';
 import { taskColumns, taskRowClass } from './tasks-ui.js';
 import { todayTehran, formatDate, weekdayName, addDays } from './jalali.js';
+import { openWeeklyDetail } from './weekly-detail.js';
 
 const stat = (iconName, cls, value, text) => el('div', { class: 'stat ' + cls }, el('div', { class: 'stat-icon' }, icon(iconName, 22)), el('div', {}, el('div', { class: 'stat-value' }, String(value ?? 0)), el('div', { class: 'muted' }, text)));
 
@@ -12,6 +13,7 @@ const stat = (iconName, cls, value, text) => el('div', { class: 'stat ' + cls },
 function weeklyReportCard() {
   let anchor = null;                          // null = this week, otherwise the ISO date of the shown week's Saturday
   const range = el('b', { class: 'wk-range' });
+  // `shownFrom` (the Saturday of the shown week) is also what the detail lists are asked for
   const body = el('div', { class: 'wk-body' });
   const mk = (label, ic, fn) => { const b = el('button', { type: 'button', class: 'btn ghost', 'aria-label': label }, ic ? icon(ic, 16) : null, label); b.addEventListener('click', fn); return b; };
   let shownFrom = null;
@@ -20,7 +22,12 @@ function weeklyReportCard() {
   const cur = mk('هفتهٔ جاری', null, () => { anchor = null; load(); });
   const card = el('div', { class: 'card' }, el('div', { class: 'wk-head' }, el('h2', { class: 'card-title' }, 'عملکرد هفته'), el('div', { class: 'wk-nav' }, prev, range, next, cur)), body);
 
-  const num = (label, n, cls = '') => el('div', { class: 'wk-num ' + cls }, el('div', { class: 'wk-n' }, String(n ?? 0)), el('div', { class: 'muted small' }, label));
+  // Every number is a button: clicking it lists the rows that make up that number.
+  const num = (label, n, cls, detail) => {
+    const b = el('button', { type: 'button', class: 'wk-num ' + (cls || ''), title: 'نمایش موارد این عدد', 'aria-label': `${label}: ${n ?? 0} (نمایش موارد)` }, el('div', { class: 'wk-n' }, String(n ?? 0)), el('div', { class: 'muted small' }, label));
+    b.addEventListener('click', () => openWeeklyDetail({ day: shownFrom, ...detail }));
+    return b;
+  };
   function draw(r) {
     shownFrom = r.from;
     range.textContent = `${formatDate(r.from)} تا ${formatDate(r.to)}`;
@@ -33,11 +40,11 @@ function weeklyReportCard() {
     body.append(
       el('div', { class: 'wk-grid' },
         el('section', { class: 'wk-box' }, el('h3', {}, 'پیروزی‌های این هفته'),
-          el('div', { class: 'wk-nums' }, ...(r.won || []).map((x) => num(x.product, x.n)), num('جمع', wonTotal, 'total'))),
+          el('div', { class: 'wk-nums' }, ...(r.won || []).map((x) => num(x.product, x.n, '', { kind: 'won', product: x.product_id, title: `پیروزی‌های این هفته — ${x.product}` })), num('جمع', wonTotal, 'total', { kind: 'won', title: 'پیروزی‌های این هفته — همهٔ محصولات' }))),
         el('section', { class: 'wk-box' }, el('h3', {}, 'جلسات این هفته'),
-          el('div', { class: 'wk-nums' }, num('انجام‌شده', m.done, 'ok'), num('کنسل‌شده', m.cancelled, 'bad'), num('هنوز انجام نشده', m.todo))),
+          el('div', { class: 'wk-nums' }, num('انجام‌شده', m.done, 'ok', { kind: 'meetings', status: 'done', title: 'جلسات انجام‌شدهٔ این هفته' }), num('کنسل‌شده', m.cancelled, 'bad', { kind: 'meetings', status: 'cancelled', title: 'جلسات کنسل‌شدهٔ این هفته' }), num('هنوز انجام نشده', m.todo, '', { kind: 'meetings', status: 'todo', title: 'جلسات انجام‌نشدهٔ این هفته' }))),
         el('section', { class: 'wk-box' }, el('h3', {}, 'اکانت‌های جدید تاچ‌شده'),
-          el('div', { class: 'wk-nums' }, num('اکانتی که قبلاً کاری نداشت', r.new_touched)), names.length ? more : null)),
+          el('div', { class: 'wk-nums' }, num('اکانتی که قبلاً کاری نداشت', r.new_touched, '', { kind: 'new_touched', title: 'اکانت‌های جدید تاچ‌شدهٔ این هفته' })), names.length ? more : null)),
       el('p', { class: 'muted small' }, 'هفته از شنبه تا جمعه است. پیروزی بر اساس تاریخ تغییر وضعیت به «پیروزی» حساب می‌شود (پیروزی‌های قدیمی بدون تاریخ شمرده نمی‌شوند). جلسه یعنی کاری از نوع «جلسه» با تاریخ همین هفته. اکانت جدید تاچ‌شده یعنی اکانتی که در این هفته (تا امروز) برایش کار غیرکنسل ثبت شده و پیش از این هفته هیچ کاری نداشته است.'));
   }
   async function load() {

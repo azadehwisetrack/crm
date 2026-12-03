@@ -99,7 +99,8 @@ export function dataTable({ id, title = '', columns, rows = [], actions = [], on
     const counts = new Map();
     const qn = normFa(quick);
     for (const r of data) if (passes(r, c.key, qn)) { const v = txt(c, r); counts.set(v, (counts.get(v) || 0) + 1); }
-    const values = [...counts.keys()].sort(cmpText);
+    // c.filterSort === 'desc' lists the values from big to small (e.g. newest dates first); empty values stay last
+    const values = [...counts.keys()].sort(c.filterSort === 'desc' ? (a, b) => (a === '' ? 1 : b === '' ? -1 : cmpText(b, a)) : cmpText);
     const cur = colSel[c.key];
     const checked = new Set(cur ? values.filter((v) => cur.has(v)) : values);
     let term = '';

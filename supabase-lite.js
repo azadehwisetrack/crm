@@ -2,6 +2,12 @@
 //  - auth: email + password login, session kept in the browser, silent token refresh, sign-out
 //  - data: PostgREST query builder (select / insert / update / upsert / filters / order / range / rpc)
 // It talks to the same public REST endpoints as the official library (/auth/v1 and /rest/v1).
+//
+// Staying signed in: the access token lasts about an hour and is renewed silently with the refresh token
+//  - the expiry time is computed from THIS computer's clock (a wrong clock can no longer make a dead token look alive)
+//  - a request that the server rejects as expired (401) renews the token and is repeated once, invisibly
+//  - renewals are serialised across browser tabs, so two open tabs cannot invalidate each other's refresh token
+//  - you are signed out only when the server really refuses the refresh token
 const STORE_KEY = 'crm_session_v1';
 
 function makeStorage() {
@@ -14,6 +20,8 @@ function parseCount(range) {
   const total = String(range).split('/')[1];
   return total && total !== '*' ? Number(total) : null;
 }
+
+const nowSec = () => Math.floor(Date.now() / 1000);
 
 class Auth {
   constructor(url, key) {
@@ -38,7 +46,8 @@ class Auth {
     return e;
   }
   _session(j) {
-    return { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at || Math.floor(Date.now() / 1000) + (j.expires_in || 3600), user: j.user };
+    // expires_at is computed from the local clock + the lifetime the server gave (not from the server's clock)
+    return { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: nowSec() + (j.expires_in || 3600), user: j.user };
   }
   async signInWithPassword({ email, password }) {
     try {
@@ -52,20 +61,31 @@ class Auth {
   async getSession() {
     const s = this._read();
     if (!s) return { data: { session: null }, error: null };
-    if (s.expires_at - 60 > Date.now() / 1000) return { data: { session: s }, error: null };
-    return { data: { session: await this._refresh(s) }, error: null };
+    if (s.expires_at - 120 > nowSec()) return { data: { session: s }, error: null };
+    const fresh = await this._refresh(s);
+    return { data: { session: fresh || this._read() }, error: null };   // offline: keep what we have, try again later
   }
+  // Renews the token even if it still looks valid (used when the server says it is expired).
+  async forceRefresh() { const s = this._read(); return s ? this._refresh(s) : null; }
+  _lock(fn) { const l = typeof navigator !== 'undefined' && navigator.locks; return l ? l.request('crm-auth-refresh', fn) : fn(); }
   _refresh(s) {
     if (!this.refreshing) {
-      this.refreshing = (async () => {
+      this.refreshing = this._lock(async () => {
+        const cur = this._read();
+        if (!cur) return null;
+        // another tab (or call) already renewed while we waited for the lock
+        if (cur.refresh_token !== s.refresh_token && cur.expires_at - 60 > nowSec()) return cur;
         try {
-          const { res, json } = await this._post('token?grant_type=refresh_token', { refresh_token: s.refresh_token });
+          const { res, json } = await this._post('token?grant_type=refresh_token', { refresh_token: cur.refresh_token });
           if (res.ok && json?.access_token) { const n = this._session(json); this._write(n); return n; }
-          if (res.status >= 400 && res.status < 500) { this._write(null); this._emit('SIGNED_OUT'); } // session really ended
+          if (res.status >= 400 && res.status < 500 && res.status !== 429) {
+            const again = this._read();
+            if (again && again.refresh_token !== cur.refresh_token) return again;      // someone else renewed in the meantime
+            this._write(null); this._emit('SIGNED_OUT');                               // the server really ended this session
+          }
           return null;
-        } catch { return null; } // offline: keep the stored session, try again later
-        finally { this.refreshing = null; }
-      })();
+        } catch { return null; }                                                       // offline: keep the stored session
+      }).finally(() => { this.refreshing = null; });
     }
     return this.refreshing;
   }
@@ -127,7 +147,17 @@ class Query {
   maybeSingle() { this.mode = 'maybe'; return this; }
   then(resolve, reject) { return this._run().then(resolve, reject); }
 
+  // Runs the request; if the server says the token is expired (401), renews it and repeats the request once.
   async _run() {
+    let r = await this._once();
+    if (r.status === 401 && this.c.auth._read()) {
+      const s = await this.c.auth.forceRefresh();
+      if (s) r = await this._once();
+    }
+    return r;
+  }
+
+  async _once() {
     try {
       const token = await this.c.auth.token();
       const headers = { apikey: this.c.key, ...this.headers };
@@ -163,5 +193,12 @@ export function createClient(url, key) {
   client.auth = new Auth(client.url, key);
   client.from = (table) => new Query(client, table);
   client.rpc = (fn, args = {}) => { const q = new Query(client, `rpc/${fn}`, 'POST'); q.body = args; return q; };
+  // Keep the session fresh in the background (every 4 minutes, and when the tab comes back to the front),
+  // so a tab left open for hours never meets an expired token.
+  if (typeof window !== 'undefined') {
+    const keep = () => { if (client.auth._read()) client.auth.getSession().catch(() => {}); };
+    setInterval(keep, 4 * 60 * 1000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) keep(); });
+  }
   return client;
 }

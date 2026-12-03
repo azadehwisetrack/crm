@@ -62,7 +62,7 @@ export function taskColumns({ statuses = [], lists = {}, omit = [], onChanged, o
     { key: 'description', title: 'شرح', width: 260, cls: 'note', value: (r) => r.description,
       bulk: { type: 'textarea', hint: 'اگر خالی بگذارید، شرح ردیف‌های انتخاب‌شده پاک می‌شود.', apply: (v) => { const d = faText(v) || null; return { db: { description: d }, local: { description: d } }; } },
       edit: { type: 'textarea', getValue: (r) => r.description || '', save: async (r, v) => { const d = faText(v) || null; await upd(r, { description: d }); return { description: d }; } } },
-    { key: 'date', title: 'تاریخ', width: 110, cls: 'nowrap', value: (r) => r.due_date, text: (r) => formatDate(r.due_date),
+    { key: 'date', title: 'تاریخ', width: 110, cls: 'nowrap', filterSort: 'desc', value: (r) => r.due_date, text: (r) => formatDate(r.due_date),
       bulk: { type: 'date', apply: (iso) => ({ db: { due_date: iso }, local: { due_date: iso } }) },
       edit: { type: 'date', required: true, getValue: (r) => r.due_date, save: async (r, iso) => { await upd(r, { due_date: iso }); return { due_date: iso }; } } },
     { key: 'time', title: 'ساعت', width: 80, cls: 'nowrap', value: (r) => String(r.due_time).slice(0, 5),
