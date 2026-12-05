@@ -1,7 +1,7 @@
 import { el, toast, friendlyError } from './ui.js';
 import { icon } from './icons.js';
 import { api } from './api.js';
-import { formatDate, todayTehran } from './jalali.js';
+import { formatDate, todayTehran, tehranToIso } from './jalali.js';
 import { phoneCell } from './phone.js';
 import { faText } from './normalize.js';
 import { openTaskDialog } from './dlg-task.js';
@@ -11,6 +11,12 @@ import { ensureNotificationPermission } from './reminders.js';
 // Today's Tehran date, cached for a minute (it is asked for once per row).
 let _day = null, _at = 0;
 export function today() { const n = Date.now(); if (!_day || n - _at > 60000) { _day = todayTehran(); _at = n; } return _day; }
+
+// Alarm rules: an alarm cannot be set for a time that has already passed, nor for a done / cancelled task.
+export const isPastTask = (r) => new Date(tehranToIso(r.due_date, String(r.due_time).slice(0, 5))).getTime() <= Date.now();
+export const isClosedKind = (k) => k === 'done' || k === 'cancelled';
+export const PAST_ALARM_MSG = 'امکان تنظیم آلارم برای زمان گذشته وجود ندارد.';
+export const CLOSED_ALARM_MSG = 'برای کار انجام‌شده یا کنسل‌شده آلارم تنظیم نمی‌شود.';
 
 const personName = (p) => [p.first_name, p.last_name].filter(Boolean).join(' ') || null;
 const personLabel = (p) => [personName(p), p.mobile].filter(Boolean).join(' · ');
@@ -37,7 +43,7 @@ export function taskColumns({ statuses = [], lists = {}, omit = [], onChanged, o
     options: () => [{ value: '', label: '— خالی (پاک کردن) —' }, ...items.map((x) => ({ value: x.id, label: x.name }))],
     apply: (v) => {
       const id = v ? Number(v) : null, it = items.find((x) => x.id === id);
-      return { db: { [idKey]: id }, local: { [idKey]: id, [nameKey]: it?.name ?? null, ...(kindKey ? { [kindKey]: it?.kind ?? null } : {}) } };
+      return { db: { [idKey]: id }, local: (r) => ({ [idKey]: id, [nameKey]: it?.name ?? null, ...(kindKey ? { [kindKey]: it?.kind ?? null } : {}), ...(idKey === 'status_id' && isClosedKind(it?.kind) ? { reminder: false } : {}) }) };
     },
   });
   const edit = onEdit || ((r) => openTaskDialog({ task: r, onSaved }));
@@ -72,7 +78,12 @@ export function taskColumns({ statuses = [], lists = {}, omit = [], onChanged, o
     { key: 'user', title: 'کاربر', width: 120, value: (r) => r.user_name, edit: listEdit(users, 'user_id', 'user_name'), bulk: listBulk(users, 'user_id', 'user_name') },
     { key: 'status', title: 'وضعیت', width: 150, value: (r) => r.status_name, render: (r, ctx) => statusCell(r, ctx), bulk: listBulk(sts, 'status_id', 'status_name', 'status_kind') },
     { key: 'bell', title: 'یادآوری', width: 90, noExport: false, value: (r) => (r.reminder ? 'روشن' : 'خاموش'), render: (r, ctx) => bellCell(r, ctx),
-      bulk: { type: 'select', options: [{ value: '1', label: 'روشن' }, { value: '0', label: 'خاموش' }], apply: (v) => ({ db: { reminder: v === '1' }, local: { reminder: v === '1' } }) } },
+      bulk: {
+        type: 'select', options: [{ value: '1', label: 'روشن' }, { value: '0', label: 'خاموش' }],
+        // switching ON only works for tasks that are still in the future and not done / cancelled (the database applies the same rule)
+        apply: (v) => ({ db: { reminder: v === '1' }, local: (r) => (v !== '1' ? { reminder: false } : (isPastTask(r) || isClosedKind(r.status_kind) ? {} : { reminder: true })) }),
+        note: (rows, v) => { const n = v === '1' ? rows.filter((r) => !r.reminder && (isPastTask(r) || isClosedKind(r.status_kind))).length : 0; return n ? `${n} ردیف آلارم نگرفت، چون زمانشان گذشته یا انجام‌شده/کنسل‌شده‌اند.` : ''; },
+      } },
     { key: 'edit', title: '', width: 120, noSort: true, noFilter: true, noExport: true, value: () => '',
       render: (r) => {
         const b = (name, label, fn) => { const x = el('button', { type: 'button', class: 'icon-btn', title: label, 'aria-label': label }, icon(name, 16)); x.addEventListener('click', () => fn(r)); return x; };
@@ -86,6 +97,10 @@ export function taskColumns({ statuses = [], lists = {}, omit = [], onChanged, o
     const on = !!r.reminder;
     const b = el('button', { type: 'button', class: 'bell-btn' + (on ? ' on' : ''), 'aria-pressed': String(on), title: on ? 'یادآوری روشن است' : 'یادآوری خاموش است', 'aria-label': 'یادآوری' }, icon('bell', 17));
     b.addEventListener('click', async () => {
+      if (!on) {
+        if (isClosedKind(r.status_kind)) { toast(CLOSED_ALARM_MSG, 'error', 5000); return; }
+        if (isPastTask(r)) { toast(PAST_ALARM_MSG, 'error', 5000); return; }
+      }
       b.disabled = true;
       try {
         await upd(r, { reminder: !on });
@@ -110,7 +125,7 @@ export function taskColumns({ statuses = [], lists = {}, omit = [], onChanged, o
         await upd(r, { status_id: id });
         const s = sts.find((x) => x.id === id);
         toast('وضعیت ذخیره شد.', 'ok', 1500);
-        ctx.update({ status_id: id, status_name: s?.name ?? null, status_kind: s?.kind ?? null });
+        ctx.update({ status_id: id, status_name: s?.name ?? null, status_kind: s?.kind ?? null, ...(isClosedKind(s?.kind) ? { reminder: false } : {}) });
         if (onChanged) onChanged();
       } catch (e) { toast(friendlyError(e), 'error'); sel.value = r.status_id ?? ''; sel.disabled = false; }
     });

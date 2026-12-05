@@ -478,10 +478,13 @@ export function dataTable({ id, title = '', columns, rows = [], actions = [], on
       ok.disabled = true;
       try {
         await onBulk(targets, db);
-        for (const r of targets) { Object.assign(r, local); rowText.delete(r); refreshRow(r); }
+        const b = byKey.get(fieldSel.value).bulk;
+        const note = b.note ? b.note(targets, p.value) : '';                       // computed before the rows change
+        for (const r of targets) { Object.assign(r, typeof local === 'function' ? local(r) : local); rowText.delete(r); refreshRow(r); }
         if (picker) picker.close();
         close();
         toast(`${targets.length} ردیف ویرایش شد.`, 'ok');
+        if (note) toast(note, 'info', 8000);
       } catch (ex) { console.error(ex); err.textContent = ex.userMessage || friendlyError(ex); ok.disabled = false; }
     });
   }

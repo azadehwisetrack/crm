@@ -115,6 +115,8 @@ export const api = {
   myReminders: (taskUserId, fromIso, toIso) => q(sb.from('v_tasks').select('id,account_id,account_name,description,due_date,due_time,status_kind,person_name')
     .eq('user_id', taskUserId).eq('reminder', true).or(`and(due_date.gte.${fromIso},due_date.lte.${toIso})`)),
 
+  // Tasks with the alarm bell on, dated today or later (the page keeps only the ones still to do and in the future)
+  upcomingReminders: (fromIso) => q(sb.from('v_tasks').select('*').eq('reminder', true).gte('due_date', fromIso).order('due_date').order('due_time')),
   // The rows behind a number of the weekly report. kind: won | meetings | new_touched
   weeklyDetail: (day, kind, product = null, status = null) => q(sb.rpc('rpc_weekly_detail', { p_day: day, p_kind: kind, p_product: product, p_status: status })),
   // Weekly performance (Saturday..Friday) of the week containing `day` (ISO date, default = this week).

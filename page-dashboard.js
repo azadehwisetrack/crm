@@ -3,7 +3,7 @@ import { icon } from './icons.js';
 import { api } from './api.js';
 import { loadLists } from './lists.js';
 import { dataTable } from './datatable.js';
-import { taskColumns, taskRowClass } from './tasks-ui.js';
+import { taskColumns, taskRowClass, isPastTask, today as todayDay } from './tasks-ui.js';
 import { todayTehran, formatDate, weekdayName, addDays } from './jalali.js';
 import { openWeeklyDetail } from './weekly-detail.js';
 
@@ -59,15 +59,24 @@ function weeklyReportCard() {
 export async function renderDashboard(view) {
   const stats = el('div', { class: 'stats' });
   const lists = await loadLists().catch((e) => { toastError(e); return { statuses: [], types: [], users: [] }; });
+  // Today's list = today's tasks that are still TO DO. A task that is marked done (or changed in bulk) disappears from it.
   const t = dataTable({
-    id: 'tasks-today', title: 'کارهای امروز', defaultSort: { key: 'time', dir: 'asc' }, emptyText: 'برای امروز کاری ثبت نشده است.', rowClass: taskRowClass(),
-    columns: taskColumns({ statuses: lists.statuses, lists, omit: ['date'], onChanged: loadStats, onSaved: load }),
-    onBulk: (rows, patch) => api.bulkUpdateTasks(rows.map((r) => r.id), patch),
+    id: 'tasks-today', title: 'کارهای امروز', defaultSort: { key: 'time', dir: 'asc' }, emptyText: 'برای امروز کاری برای انجام نیست.', rowClass: taskRowClass(),
+    columns: taskColumns({ statuses: lists.statuses, lists, omit: ['date'], onChanged: load, onSaved: load }),
+    onBulk: async (rows, patch) => { await api.bulkUpdateTasks(rows.map((r) => r.id), patch); load(); },
+  });
+  // Future tasks that have the alarm bell on (all users), with a "today" quick filter.
+  const rem = dataTable({
+    id: 'reminders-upcoming', title: 'آلارم‌های آینده', defaultSort: { key: 'date', dir: 'asc' }, emptyText: 'آلارم آینده‌ای تنظیم نشده است.', rowClass: taskRowClass(),
+    chips: [{ key: 'today', label: 'امروز', cls: 'lg-today', test: (r) => r.due_date === todayDay() }],
+    columns: taskColumns({ statuses: lists.statuses, lists, omit: ['person', 'mobile', 'district', 'type'], onChanged: load, onSaved: load }),
+    onBulk: async (rows, patch) => { await api.bulkUpdateTasks(rows.map((r) => r.id), patch); load(); },
   });
   const today = todayTehran();
   view.append(el('div', { class: 'page-head' }, el('h1', {}, 'داشبورد'), el('span', { class: 'muted' }, `${weekdayName(today)} ${formatDate(today)}`)), stats,
     weeklyReportCard(),
-    el('div', { class: 'card flush' }, el('h2', { class: 'card-title' }, 'کارهای امروز'), t.root));
+    el('div', { class: 'card flush' }, el('h2', { class: 'card-title' }, 'آلارم‌های آینده'), rem.root),
+    el('div', { class: 'card flush' }, el('h2', { class: 'card-title' }, 'کارهای امروز (برای انجام)'), t.root));
   function drawStats(d) {
     const x = d || {};
     stats.replaceChildren(stat('tasks', 's-blue', x.todo_count, 'کارهای برای انجام'), stat('check', 's-green', x.won_count, 'پیروزی‌ها'), stat('calendar', 's-amber', x.meetings_week, 'جلسات هفتهٔ جاری'));
@@ -75,9 +84,11 @@ export async function renderDashboard(view) {
   async function loadStats() { try { drawStats(await api.dashboard()); } catch (e) { toastError(e); } }
   async function load() {
     try {
-      const [d, tasks] = await Promise.all([api.dashboard(), api.tasksOnDate(todayTehran())]);
+      const day = todayTehran();
+      const [d, tasks, alarms] = await Promise.all([api.dashboard(), api.tasksOnDate(day), api.upcomingReminders(day)]);
       drawStats(d);
-      t.setRows(tasks);
+      t.setRows(tasks.filter((x) => x.status_kind === 'todo'));
+      rem.setRows(alarms.filter((x) => x.status_kind === 'todo' && !isPastTask(x)));
     } catch (e) { toastError(e); }
   }
   await load();

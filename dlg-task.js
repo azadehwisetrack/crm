@@ -8,6 +8,7 @@ import { todayTehran, formatTime } from './jalali.js';
 import { faText } from './normalize.js';
 import { deleteTask } from './delete-dialogs.js';
 import { getGcal, gcalUrl, downloadIcs, isEmail } from './gcal.js';
+import { isPastTask, isClosedKind, PAST_ALARM_MSG, CLOSED_ALARM_MSG } from './tasks-ui.js';
 import { ensureNotificationPermission } from './reminders.js';
 
 const personLabel = (p) => [[p.first_name, p.last_name].filter(Boolean).join(' '), p.mobile].filter(Boolean).join(' · ');
@@ -46,7 +47,19 @@ export async function openTaskDialog({ task = null, copyFrom = null, account = n
   let reminder = !!src?.reminder;
   const bell = el('button', { type: 'button', class: 'bell-toggle', 'aria-pressed': String(reminder) }, icon('bell', 18), el('span', {}, ''));
   const drawBell = () => { drawGcal(); bell.classList.toggle('on', reminder); bell.setAttribute('aria-pressed', String(reminder)); bell.lastChild.textContent = reminder ? 'یادآوری روشن است' : 'یادآوری خاموش است'; };
-  bell.addEventListener('click', async () => { reminder = !reminder; drawBell(); if (reminder) await ensureNotificationPermission(); });
+  // Why the bell cannot be switched on right now ('' = it can): done/cancelled status, or a date/time in the past.
+  const bellProblem = () => {
+    const kind = lists.statuses.find((s) => String(s.id) === String(statusSel.value))?.kind;
+    if (isClosedKind(kind)) return CLOSED_ALARM_MSG;
+    const d = date.value(), tm = time.value();
+    if (d.ok && d.iso && tm.ok && isPastTask({ due_date: d.iso, due_time: tm.text })) return PAST_ALARM_MSG;
+    return '';
+  };
+  bell.addEventListener('click', async () => {
+    if (!reminder) { const m = bellProblem(); if (m) { err.textContent = m; return; } }
+    err.textContent = '';
+    reminder = !reminder; drawBell(); if (reminder) await ensureNotificationPermission();
+  });
   const bellHint = el('p', { class: 'muted small' }, 'با روشن بودن زنگوله، در تاریخ و ساعت بالا به «کاربر» این کار اعلان داده می‌شود (وقتی برنامه در مرورگر باز باشد).');
   // Optional Google Calendar (each user turns it on in their profile and chooses any e-mail).
   const gcalBox = el('div', { class: 'gcal-box' });
@@ -103,8 +116,11 @@ export async function openTaskDialog({ task = null, copyFrom = null, account = n
     if (!d.ok) { date.input.focus(); return; }
     if (!tm.ok) { time.input.focus(); return; }
     const num = (v) => (v ? Number(v) : null);
+    // an alarm that was already on (same date and time) may stay; a NEW alarm cannot be for the past
+    const kept = edit && task.reminder && d.iso === task.due_date && tm.text === String(task.due_time).slice(0, 5);
+    if (reminder && !kept) { const m = bellProblem(); if (m && m !== CLOSED_ALARM_MSG) { err.textContent = m; return; } }
     const row = { account_id: accId, person_id: personSel.value || null, description: faText(desc.value) || null, due_date: d.iso, due_time: tm.text,
-      type_id: num(typeSel.value), user_id: num(userSel.value), status_id: num(statusSel.value), reminder };
+      type_id: num(typeSel.value), user_id: num(userSel.value), status_id: num(statusSel.value), reminder: reminder && !isClosedKind(lists.statuses.find((s) => String(s.id) === String(statusSel.value))?.kind) };
     if (edit) await api.updateTask(task.id, row); else await api.createTask(row);
     close();
     toast(edit ? 'کار ذخیره شد.' : 'کار ثبت شد.', 'ok');
