@@ -57,7 +57,7 @@ export async function openAddPersonDialog({ account, onSaved }) {
     } catch (ex) {
       console.error(ex);
       const owner = ex.code === '23505' ? persons.find((x) => x.mobile === mob) : null;
-      newErr.textContent = ex.code === '23505' ? `این شماره موبایل قبلاً برای «${owner ? fullName(owner) : 'شخص دیگری'}» ثبت شده است؛ او را از بخش جستجوی بالا پیدا و اضافه کنید.` : (ex.userMessage || friendlyError(ex));
+      newErr.textContent = ex.code === '23505' ? (owner ? `این شماره موبایل قبلاً برای «${fullName(owner)}» ثبت شده است؛ او را از بخش جستجوی بالا پیدا و اضافه کنید.` : 'این شماره موبایل تکراری است و قبلاً در سیستم ثبت شده است.') : (ex.userMessage || friendlyError(ex));
     } finally { createBtn.disabled = false; }
   });
 

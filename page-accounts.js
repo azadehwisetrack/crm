@@ -9,6 +9,7 @@ import { openAccountDialog } from './dlg-account.js';
 import { openImportDialog } from './import-dialog.js';
 import { deleteAccount } from './delete-dialogs.js';
 import { state } from './auth.js';
+import { openGrantDialog } from './account-access.js';
 
 export async function renderAccounts(view) {
   const add = el('button', { type: 'button', class: 'btn primary' }, icon('plus', 17), el('span', { class: 'btn-label' }, 'اکانت جدید'));
@@ -19,6 +20,7 @@ export async function renderAccounts(view) {
     id: 'accounts', title: 'اکانت‌ها', defaultSort: { key: 'name', dir: 'asc' }, emptyText: 'هنوز اکانتی تعریف نشده است.', actions: [add, prodImp],
     onImport: () => openImportDialog('accounts', { onDone: load }),
     onBulk: (rows, patch) => api.bulkUpdateAccounts(rows.map((r) => r.id), patch),
+    bulkActions: state.profile?.is_admin ? [{ label: 'سپردن به کاربر…', icon: 'users', run: (rows) => openGrantDialog(rows) }] : [],
     columns: [
       { key: 'name', title: 'عنوان', width: 240, value: (a) => a.name, render: (a) => el('a', { href: '#/account/' + a.id }, a.name), edit: accountEdit('name', { required: true }) },
       { key: 'phone', title: 'تلفن', width: 140, value: (a) => a.landline, render: (a) => (a.landline ? phoneCell(a.landline) : '—'), edit: accountEdit('landline', { num: true }), bulk: textBulk('landline') },

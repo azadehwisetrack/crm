@@ -13,6 +13,7 @@ import { openAddPersonDialog } from './dlg-account-person.js';
 import { openTaskDialog } from './dlg-task.js';
 import { deleteAccount } from './delete-dialogs.js';
 import { state } from './auth.js';
+import { accessCard } from './account-access.js';
 
 const ibtn = (name, label, fn, cls = 'icon-btn') => { const b = el('button', { type: 'button', class: cls, title: label, 'aria-label': label }, icon(name, 16)); b.addEventListener('click', fn); return b; };
 
@@ -40,6 +41,7 @@ export async function renderAccount(view, { params }) {
     view.append(el('div', { class: 'page-head' }, el('h1', {}, account.name), el('div', { class: 'actions' }, editBtn, delBtn)),
       el('div', { class: 'card' }, el('dl', { class: 'info' }, info.map(([k, v]) => [el('dt', {}, k), el('dd', {}, v || '—')]))));
 
+    if (state.profile?.is_admin) view.append(accessCard(account));
     const addP = el('button', { type: 'button', class: 'btn primary' }, icon('plus', 17), el('span', { class: 'btn-label' }, 'شخص'));
     addP.addEventListener('click', () => openAddPersonDialog({ account, onSaved: load }));
     const pt = dataTable({

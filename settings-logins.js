@@ -5,6 +5,7 @@ import { dataTable } from './datatable.js';
 import { field } from './fields.js';
 import { state } from './auth.js';
 import { MENUS } from './i18n.js';
+import { openUserAccountsDialog } from './account-access.js';
 
 const menuText = (r) => (r.is_admin ? 'همه (مدیر)' : !r.allowed_menus ? 'همه' : r.allowed_menus.length ? MENUS.filter(([k]) => r.allowed_menus.includes(k)).map(([, l]) => l).join('، ') : 'هیچ‌کدام');
 const randomPassword = () => {
@@ -78,11 +79,12 @@ export async function renderLogins(host) {
           getValue: (r) => (r.active ? '1' : '0'),
           save: async (r, v) => { await api.adminSetUserAccess(r.user_id, r.task_user_id ?? null, r.allowed_menus ?? null, v === '1'); return { active: v === '1' }; },
         } },
+      { key: 'scope', title: 'دسترسی اکانت', width: 170, value: (r) => (r.is_admin || r.all_accounts ? 'همهٔ اکانت‌ها' : `محدود (${r.accounts_count || 0} اکانت)`) },
       { key: 'menus', title: 'منوهای قابل دسترسی', width: 260, value: (r) => menuText(r) },
-      { key: 'act', title: '', width: 100, noSort: true, noFilter: true, noExport: true, value: () => '',
+      { key: 'act', title: '', width: 130, noSort: true, noFilter: true, noExport: true, value: () => '',
         render: (r, ctx) => {
           const b = (name, label, fn) => { const x = el('button', { type: 'button', class: 'icon-btn', title: label, 'aria-label': label }, icon(name, 16)); x.addEventListener('click', fn); return x; };
-          return el('span', { class: 'row-actions' }, b('menu', 'دسترسی منوها', () => menusDialog(r, ctx)), b('key', 'تغییر رمز', () => passwordDialog(r)));
+          return el('span', { class: 'row-actions' }, b('menu', 'دسترسی منوها', () => menusDialog(r, ctx)), b('building', 'دسترسی به اکانت‌ها', () => openUserAccountsDialog(r, ctx)), b('key', 'تغییر رمز', () => passwordDialog(r)));
         } },
     ],
     rows,

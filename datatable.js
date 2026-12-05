@@ -22,7 +22,7 @@ const COLL = new Intl.Collator('fa');
 const COLL_NUM = new Intl.Collator('fa', { numeric: true });
 const cmpText = (a, b) => (a === '' ? 1 : b === '' ? -1 : COLL_NUM.compare(String(a), String(b)));
 
-export function dataTable({ id, title = '', columns, rows = [], actions = [], onImport = null, onBulk = null, onRowClick = null, rowClass = null, chips = [], emptyText = 'موردی وجود ندارد.', defaultSort = null, exportName = null }) {
+export function dataTable({ id, title = '', columns, rows = [], actions = [], onImport = null, onBulk = null, bulkActions = [], onRowClick = null, rowClass = null, chips = [], emptyText = 'موردی وجود ندارد.', defaultSort = null, exportName = null }) {
   let data = rows, page = 0;
   const prefKey = 'table:' + id;
   const P = () => getPref(prefKey, {}) || {};
@@ -30,7 +30,8 @@ export function dataTable({ id, title = '', columns, rows = [], actions = [], on
   const byKey = new Map(columns.map((c) => [c.key, c]));
   // Bulk edit: tick rows (one by one, shift+click for a range, or the header box = every row of the current filter, all pages),
   // then "ویرایش گروهی" sets one column to one value on all ticked rows. Needs column.bulk and the table option onBulk(rows, dbPatch).
-  const bulkOn = !!onBulk && columns.some((c) => c.bulk);
+  const canBulkEdit = !!onBulk && columns.some((c) => c.bulk);
+  const bulkOn = canBulkEdit || bulkActions.length > 0;     // bulkActions: [{ label, icon?, run(rows) }] extra buttons for the ticked rows
   const sel = new Set();                              // ids of ticked rows (always a subset of the rows that pass the filter)
   let headCb = null, lastIdx = -1, curSlice = [];
   const leadCells = bulkOn ? 2 : 1, leadW = () => NUM_W + (bulkOn ? SEL_W : 0);
@@ -429,7 +430,9 @@ export function dataTable({ id, title = '', columns, rows = [], actions = [], on
     const btn = (cls, ic, label, fn) => { const b = el('button', { type: 'button', class: 'btn ' + cls }, ic ? icon(ic, 16) : null, label); b.addEventListener('click', fn); return b; };
     selBar.append(el('b', {}, `${sel.size} ردیف انتخاب شده`));
     if (sel.size < total) selBar.append(btn('ghost', null, `انتخاب همهٔ ${total} ردیف نتیجه`, () => toggleAll(true)));
-    selBar.append(btn('primary', 'edit', 'ویرایش گروهی', openBulk), btn('ghost', 'x', 'لغو انتخاب', () => { sel.clear(); paintSel(); drawSelBar(); }));
+    if (canBulkEdit) selBar.append(btn('primary', 'edit', 'ویرایش گروهی', openBulk));
+    for (const a of bulkActions) selBar.append(btn('', a.icon || null, a.label, () => a.run(processed().filter((r) => sel.has(r.id)))));
+    selBar.append(btn('ghost', 'x', 'لغو انتخاب', () => { sel.clear(); paintSel(); drawSelBar(); }));
   }
 
   function openBulk() {

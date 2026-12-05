@@ -78,7 +78,7 @@ export async function openPersonDialog({ person = null, account = null, onSaved 
     } catch (e) {
       if (e.code === '23505') {
         const o = await api.personByMobile(mob).catch(() => null);
-        e.userMessage = `این شماره موبایل قبلاً برای «${o ? [o.first_name, o.last_name].filter(Boolean).join(' ') : 'شخص دیگری'}» ثبت شده است.`;
+        e.userMessage = o ? `این شماره موبایل قبلاً برای «${[o.first_name, o.last_name].filter(Boolean).join(' ')}» ثبت شده است.` : 'این شماره موبایل تکراری است و قبلاً در سیستم ثبت شده است.';
       }
       throw e;
     }

@@ -45,7 +45,7 @@ export const personEdit = (field, { required = false } = {}) => ({
     catch (e) {
       if (e.code === '23505') {
         const o = await api.personByMobile(value).catch(() => null);
-        throw fail(`این شماره موبایل قبلاً برای «${o ? [o.first_name, o.last_name].filter(Boolean).join(' ') : 'شخص دیگری'}» ثبت شده است.`);
+        throw fail(o ? `این شماره موبایل قبلاً برای «${[o.first_name, o.last_name].filter(Boolean).join(' ')}» ثبت شده است.` : 'این شماره موبایل تکراری است و قبلاً در سیستم ثبت شده است.');
       }
       throw e;
     }

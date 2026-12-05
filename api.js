@@ -57,6 +57,12 @@ export const api = {
 
   // ---- admin: login accounts (e-mail, link to a task user, menu access, password)
   adminListUsers: () => q(sb.rpc('rpc_admin_list_users', {})),
+  // ---- admin: which accounts a restricted user may see (profiles.all_accounts = false)
+  adminSetUserScope: (user, all) => rpcw(sb.rpc('rpc_admin_set_user_scope', { p_user: user, p_all: all })),
+  adminGrantAccounts: (user, ids) => rpcw(sb.rpc('rpc_admin_grant_accounts', { p_user: user, p_accounts: ids })),
+  adminRevokeAccounts: (user, ids) => rpcw(sb.rpc('rpc_admin_revoke_accounts', { p_user: user, p_accounts: ids })),
+  adminUserAccounts: (user) => q(sb.rpc('rpc_admin_user_accounts', { p_user: user })),
+  accountAccessUsers: (account) => q(sb.rpc('rpc_account_access_users', { p_account: account })),
   adminSetPassword: (user, password) => rpcw(sb.rpc('rpc_admin_set_password', { p_user: user, p_password: password })),
   adminSetUserAccess: (user, taskUser, menus, active) => rpcw(sb.rpc('rpc_admin_set_user_access', { p_user: user, p_task_user: taskUser, p_menus: menus, p_active: active })),
 
