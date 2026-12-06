@@ -23,15 +23,15 @@ export async function renderAccount(view, { params }) {
   async function load() {
     if (!d) view.append(el('div', { class: 'card muted' }, 'در حال بارگذاری…'));
     try {
-      const [account, persons, products, opps, tasks, lists] = await Promise.all([api.account(id), api.accountPersons(id), api.activeProducts(), api.accountOpps(id), api.accountTasks(id), loadLists()]);
-      d = { account, persons, products, opps, tasks, lists };
+      const [account, persons, products, opps, tasks, lists, prim] = await Promise.all([api.account(id), api.accountPersons(id), api.activeProducts(), api.accountOpps(id), api.accountTasks(id), loadLists(), api.accountPrimary(id)]);
+      d = { account, persons, products, opps, tasks, lists, primaryId: prim?.contact_id ?? null };
     } catch (e) { if (!d) { clear(view); view.append(el('div', { class: 'card error' }, 'بارگذاری اکانت ناموفق بود.')); } toastError(e); return; }
     build();
   }
 
   function build() {
     clear(view);
-    const { account, persons, products, opps, tasks, lists } = d;
+    const { account, persons, products, opps, tasks, lists, primaryId } = d;
     if (!account) { view.append(el('div', { class: 'card' }, 'اکانت پیدا نشد. ', el('a', { href: '#/accounts' }, 'بازگشت به اکانت‌ها'))); return; }
     const info = [['تلفن', account.landline ? phoneCell(account.landline) : null], ['شهر', account.city], ['منطقه', account.district], ['آدرس', account.address], ['حوزه فعالیت', account.activity_fields?.name]];
     const editBtn = el('button', { type: 'button', class: 'btn' }, icon('edit', 16), 'ویرایش');
@@ -47,6 +47,18 @@ export async function renderAccount(view, { params }) {
     const pt = dataTable({
       id: 'account-persons', title: 'اشخاص ' + account.name, rows: persons, actions: [addP], emptyText: 'شخصی برای این اکانت ثبت نشده است.',
       columns: [
+        // "اصلی": exactly one person is primary; every login user can pick a different one for himself/herself
+        { key: 'primary', title: 'اصلی', width: 70, value: (p) => (p.id === primaryId ? 'اصلی' : ''),
+          render: (p) => {
+            const cb = el('input', { type: 'checkbox', class: 'prim-cb', checked: p.id === primaryId, title: 'شخص اصلی این اکانت (برای شما)', 'aria-label': 'شخص اصلی' });
+            cb.addEventListener('change', async () => {
+              if (!cb.checked) { cb.checked = true; toast('یک شخص باید اصلی باشد؛ برای تغییر، شخص دیگری را تیک بزنید.', 'info', 4500); return; }
+              cb.disabled = true;
+              try { await api.setPrimaryPerson(account.id, p.id); toast('شخص اصلی تغییر کرد.', 'ok', 1800); await load(); }
+              catch (e) { toast(friendlyError(e), 'error'); cb.checked = false; cb.disabled = false; }
+            });
+            return cb;
+          } },
         { key: 'first', title: 'نام', width: 130, value: (p) => p.first_name, edit: personEdit('first_name') }, { key: 'last', title: 'نام خانوادگی', width: 160, value: (p) => p.last_name, edit: personEdit('last_name', { required: true }) },
         { key: 'mobile', title: 'موبایل', width: 150, value: (p) => p.mobile, render: (p) => phoneCell(p.mobile), edit: personEdit('mobile') }, { key: 'job', title: 'عنوان شغلی', width: 150, value: (p) => p.job_title, edit: personEdit('job_title') },
         { key: 'act', title: '', width: 90, noSort: true, noFilter: true, noExport: true, value: () => '',

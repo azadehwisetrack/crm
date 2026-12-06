@@ -131,3 +131,6 @@ button.wk-num:hover, button.wk-num:focus-visible { background: var(--accent-soft
 .link-chip.blocked { background: var(--err-bg); }
 .link-chip.blocked .chip-x { color: var(--err); }
 .link-chip.blocked .chip-x:hover { background: var(--surface); }
+
+/* ---- primary person tick */
+.prim-cb { width: 1.1rem; height: 1.1rem; cursor: pointer; accent-color: var(--accent); }

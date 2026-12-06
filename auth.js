@@ -43,6 +43,7 @@ export async function login(email, password) {
     state.session = null;
     throw persian(t.noProfile);
   }
+  api.clearCache();
   await loadPrefs();
   notify();
 }
@@ -50,7 +51,7 @@ export async function login(email, password) {
 export async function logout() {
   try { await flushPrefs(); } catch { /* best effort: never block logout */ }
   await sb.auth.signOut();
-  state.session = null; state.profile = null; clearPrefs();
+  state.session = null; state.profile = null; clearPrefs(); api.clearCache();
   notify();
 }
 

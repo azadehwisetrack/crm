@@ -28,6 +28,9 @@ export async function renderAccounts(view) {
       { key: 'district', title: 'منطقه', width: 120, value: (a) => a.district, edit: accountEdit('district'), bulk: textBulk('district') },
       { key: 'address', title: 'آدرس', width: 280, value: (a) => a.address, edit: accountEdit('address', { type: 'textarea' }), bulk: textBulk('address', { type: 'textarea' }) },
       { key: 'field', title: 'حوزه فعالیت', width: 150, value: (a) => a.activity_fields?.name, edit: accountFieldEdit(lists.fields || []), bulk: accountFieldBulk(lists.fields || []) },
+      { key: 'p_name', title: 'نام شخص', width: 160, value: (a) => a.p_name },
+      { key: 'p_job', title: 'سمت شخص', width: 140, value: (a) => a.p_job },
+      { key: 'p_mobile', title: 'موبایل شخص', width: 140, value: (a) => a.p_mobile, render: (a) => (a.p_mobile ? phoneCell(a.p_mobile) : '—') },
       { key: 'open', title: '', width: 90, noSort: true, noFilter: true, noExport: true, value: () => '',
         render: (a) => {
           const open = el('a', { class: 'icon-btn', href: '#/account/' + a.id, title: 'باز کردن صفحهٔ اکانت', 'aria-label': 'باز کردن صفحهٔ اکانت' }, icon('left', 16));
@@ -42,7 +45,12 @@ export async function renderAccounts(view) {
   add.addEventListener('click', () => openAccountDialog({ onSaved: (a) => { location.hash = '#/account/' + a.id; } }));
   prodImp.addEventListener('click', () => openImportDialog('productstatus', { onDone: () => {} }));
   async function load() {
-    try { t.setRows((await api.accounts()).filter((a) => a.status === 'active')); } catch (e) { toastError(e); }
+    try {
+      const [accs, prims] = await Promise.all([api.accounts(), api.accountPrimaries()]);
+      const byAcc = new Map(prims.map((x) => [x.account_id, x]));
+      // the primary person is the one THIS user chose (or the account's default one)
+      t.setRows(accs.filter((a) => a.status === 'active').map((a) => { const p = byAcc.get(a.id); return { ...a, p_name: p?.person_name || null, p_job: p?.job_title || null, p_mobile: p?.mobile || null }; }));
+    } catch (e) { toastError(e); }
   }
   await load();
 }

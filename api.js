@@ -53,6 +53,8 @@ async function pagedAll(table, select, order, refine = (x) => x) {
 }
 
 export const api = {
+  // Forget the cached lists (done when someone logs in or out: the lists differ per user)
+  clearCache: () => cache.clear(),
   getMyProfile: (uid, opts) => run(sb.from('profiles').select('user_id,display_name,role,active,is_admin,avatar,task_user_id,allowed_menus').eq('user_id', uid).maybeSingle(), opts),
 
   // ---- admin: login accounts (e-mail, link to a task user, menu access, password)
@@ -95,6 +97,10 @@ export const api = {
   personByMobile: (mobile) => q(sb.from('contacts').select('first_name,last_name').eq('mobile', mobile).maybeSingle()),
   // Active accounts a person belongs to: [{ id, name }]
   personLinks: async (personId) => (await q(sb.from('account_contacts').select('accounts(id,name)').eq('contact_id', personId).eq('status', 'active'))).map((r) => r.accounts).filter(Boolean),
+  // Primary person of an account, as the current user sees it (own choice, else the default = first defined person)
+  accountPrimary: (accountId) => q(sb.from('v_account_primary').select('contact_id').eq('account_id', accountId).maybeSingle()),
+  accountPrimaries: () => cached('primaries', () => pagedAll('v_account_primary', 'account_id,contact_id,person_name,job_title,mobile', ['account_id'])),
+  setPrimaryPerson: (accountId, contactId) => w(sb.from('account_primary_choice').upsert({ account_id: accountId, contact_id: contactId }, { onConflict: 'account_id,user_id' })),
   createPerson: (row) => w(sb.from('contacts').insert(row).select('id').single()),
   updatePerson: (id, patch) => w(sb.from('contacts').update(patch).eq('id', id).select('id').single()),
   // A person belongs to one account in the UI: archive other links, then link (or leave unlinked).
