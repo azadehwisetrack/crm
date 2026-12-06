@@ -125,3 +125,9 @@ button.wk-num { all: unset; display: block; min-width: 70px; padding: .2rem .5re
 button.wk-num:hover, button.wk-num:focus-visible { background: var(--accent-soft); outline: none; }
 .dialog.wide { width: min(1100px, 96vw); max-width: 96vw; }
 .gcal-box .actions { margin-top: .3rem; }
+
+/* ---- account access lists */
+.link-chips.scroll { max-height: 190px; overflow: auto; padding: .2rem; border: 1px solid var(--border); border-radius: 10px; }
+.link-chip.blocked { background: var(--err-bg); }
+.link-chip.blocked .chip-x { color: var(--err); }
+.link-chip.blocked .chip-x:hover { background: var(--surface); }

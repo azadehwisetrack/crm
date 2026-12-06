@@ -9,56 +9,65 @@ import { accountPicker } from './account-picker.js';
 
 const restrictedOnly = (users) => users.filter((u) => !u.all_accounts && !u.is_admin && u.active);
 
-// Dialog from "settings > login accounts": choose "all accounts" or restricted, and manage the granted accounts.
+// Dialog from "settings > login accounts": choose "all accounts" or restricted, and manage two lists:
+//  - accounts the user can see (✕ = take the access away; this is remembered as a block)
+//  - accounts an admin blocked by hand (they are never granted automatically again; each can be granted again or just unblocked)
 export async function openUserAccountsDialog(user, ctx) {
-  let granted = [];
+  let granted = [], blocked = [], term = '';
   const body = el('div', { class: 'dform' });
   const err = el('div', { class: 'form-error error', role: 'alert' });
   const { close } = openDialog('دسترسی به اکانت‌ها — ' + (user.display_name || user.email), body);
+  const norm = (t) => String(t || '').replace(/ي/g, 'ی').replace(/ك/g, 'ک').toLowerCase();
 
   const all = el('input', { type: 'checkbox', checked: user.all_accounts, disabled: user.is_admin, id: 'ua-all' });
-  const chips = el('div', { class: 'link-chips' });
+  const grantedChips = el('div', { class: 'link-chips scroll' });
+  const blockedChips = el('div', { class: 'link-chips scroll' });
+  const grantedTitle = el('h3', { class: 'dlg-sub' }), blockedTitle = el('h3', { class: 'dlg-sub' });
   const accounts = await getAccounts().catch(() => []);
   const picker = accountPicker(accounts, null, 'افزودن اکانت به این کاربر (جستجو)');
-  const section = el('div', {}, el('h3', { class: 'dlg-sub' }, 'اکانت‌های این کاربر'), chips, picker.root);
+  const filter = el('input', { type: 'search', placeholder: 'جستجو در هر دو فهرست…', 'aria-label': 'جستجو در فهرست اکانت‌ها' });
+  filter.addEventListener('input', () => { term = norm(filter.value); draw(); });
+  const section = el('div', {}, picker.root, filter, grantedTitle, grantedChips, blockedTitle, blockedChips);
 
-  const note = (n) => ctx && ctx.update({ all_accounts: all.checked || user.is_admin, accounts_count: n });
-  function drawChips() {
-    chips.replaceChildren(...(granted.length ? granted.map((a) => {
-      const x = el('button', { type: 'button', class: 'chip-x', title: 'گرفتن دسترسی', 'aria-label': 'گرفتن دسترسی ' + a.name }, icon('x', 13));
-      x.addEventListener('click', async () => {
-        err.textContent = '';
-        try { await api.adminRevokeAccounts(user.user_id, [a.id]); granted = granted.filter((g) => g.id !== a.id); drawChips(); note(granted.length); }
-        catch (e) { err.textContent = e.userMessage || friendlyError(e); }
-      });
-      return el('span', { class: 'link-chip' }, a.name, x);
-    }) : [el('span', { class: 'muted' }, 'هنوز اکانتی به این کاربر سپرده نشده است؛ فعلاً هیچ اکانتی نمی‌بیند.')]));
+  const fail = (e) => { err.textContent = e.userMessage || friendlyError(e); };
+  const note = () => ctx && ctx.update({ all_accounts: all.checked || user.is_admin, accounts_count: granted.length });
+  async function reload() {
+    [granted, blocked] = await Promise.all([api.adminUserAccounts(user.user_id), api.adminUserBlocks(user.user_id)]);
+    draw(); note();
+  }
+  const chipBtn = (ic, title, fn) => { const b = el('button', { type: 'button', class: 'chip-x', title, 'aria-label': title }, icon(ic, 13)); b.addEventListener('click', async () => { err.textContent = ''; try { await fn(); await reload(); } catch (e) { fail(e); } }); return b; };
+  function draw() {
+    const f = (list) => list.filter((a) => !term || norm(a.name).includes(term));
+    const g = f(granted), b = f(blocked);
+    grantedTitle.textContent = `اکانت‌هایی که دسترسی دارد (${granted.length})`;
+    blockedTitle.textContent = `اکانت‌هایی که ادمین دستی مسدود کرده (${blocked.length})`;
+    grantedChips.replaceChildren(...(g.length ? g.map((a) => el('span', { class: 'link-chip' }, a.name,
+      chipBtn('x', 'گرفتن دسترسی (مسدود می‌شود و تعریف کار جدید آن را برنمی‌گرداند)', () => api.adminRevokeAccounts(user.user_id, [a.id])))) : [el('span', { class: 'muted' }, granted.length ? 'موردی پیدا نشد.' : 'هنوز اکانتی به این کاربر سپرده نشده است؛ فعلاً هیچ اکانتی نمی‌بیند.')]));
+    blockedChips.replaceChildren(...(b.length ? b.map((a) => el('span', { class: 'link-chip blocked' }, a.name,
+      chipBtn('check', 'سپردن دوباره (مسدودی برداشته و دسترسی داده می‌شود)', () => api.adminGrantAccounts(user.user_id, [a.id])),
+      chipBtn('trash', 'فقط رفع مسدودی (دسترسی داده نمی‌شود؛ ممکن است با تعریف کار جدید خودکار باز شود)', () => api.adminUnblockAccounts(user.user_id, [a.id])))) : [el('span', { class: 'muted' }, blocked.length ? 'موردی پیدا نشد.' : 'هیچ اکانتی مسدود نشده است.')]));
     section.hidden = all.checked;
   }
   picker.onPick(async (id) => {
     if (!id) return;
-    const a = accounts.find((x) => x.id === id);
     setTimeout(() => picker.clear(), 0);
-    if (!a || granted.some((g) => g.id === id)) return;
+    if (granted.some((g) => g.id === id)) return;
     err.textContent = '';
-    try { await api.adminGrantAccounts(user.user_id, [id]); granted = [...granted, { id: a.id, name: a.name }].sort((x, y) => x.name.localeCompare(y.name, 'fa')); drawChips(); note(granted.length); }
-    catch (e) { err.textContent = e.userMessage || friendlyError(e); }
+    try { await api.adminGrantAccounts(user.user_id, [id]); await reload(); } catch (e) { fail(e); }
   });
   all.addEventListener('change', async () => {
     err.textContent = '';
-    try { await api.adminSetUserScope(user.user_id, all.checked); drawChips(); note(granted.length); toast(all.checked ? 'این کاربر همهٔ اکانت‌ها را می‌بیند.' : 'این کاربر فقط اکانت‌های سپرده‌شده را می‌بیند.', 'ok'); }
-    catch (e) { all.checked = !all.checked; err.textContent = e.userMessage || friendlyError(e); }
+    try { await api.adminSetUserScope(user.user_id, all.checked); draw(); note(); toast(all.checked ? 'این کاربر همهٔ اکانت‌ها را می‌بیند.' : 'این کاربر فقط اکانت‌های سپرده‌شده را می‌بیند.', 'ok'); }
+    catch (e) { all.checked = !all.checked; fail(e); }
   });
 
-  body.append(
-    el('label', { class: 'gear-row', for: 'ua-all' }, all, el('span', { class: 'grow' }, user.is_admin ? 'مدیر همیشه همهٔ اکانت‌ها را می‌بیند' : 'دسترسی به همهٔ اکانت‌ها')),
-    el('p', { class: 'muted small' }, 'اگر این گزینه خاموش باشد، کاربر فقط اکانت‌های سپرده‌شده به خودش (و اکانت‌هایی که خودش می‌سازد) را می‌بیند؛ همراه با اشخاص، همهٔ کارها و وضعیت فروشِ همان اکانت‌ها. بقیهٔ اکانت‌ها برایش وجود ندارند.'),
-    section, err);
-  try { granted = await api.adminUserAccounts(user.user_id); } catch (e) { toastError(e); }
-  drawChips();
   const done = el('button', { type: 'button', class: 'primary' }, 'بستن');
   done.addEventListener('click', close);
-  body.append(el('div', { class: 'actions' }, done));
+  body.append(
+    el('label', { class: 'gear-row', for: 'ua-all' }, all, el('span', { class: 'grow' }, user.is_admin ? 'مدیر همیشه همهٔ اکانت‌ها را می‌بیند' : 'دسترسی به همهٔ اکانت‌ها')),
+    el('p', { class: 'muted small' }, 'اگر این گزینه خاموش باشد، کاربر فقط اکانت‌های سپرده‌شده به خودش (و اکانت‌هایی که خودش می‌سازد) را می‌بیند؛ همراه با اشخاص، همهٔ کارها و وضعیت فروشِ همان اکانت‌ها. وقتی برای او کار تعریف شود، اکانتش خودکار باز می‌شود، مگر اینکه شما دسترسی آن اکانت را دستی گرفته (مسدود کرده) باشید.'),
+    section, err, el('div', { class: 'actions' }, done));
+  try { await reload(); } catch (e) { toastError(e); draw(); }
 }
 
 // Bulk action on the accounts table: give the ticked accounts to a restricted user (or take them away).
