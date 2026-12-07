@@ -134,3 +134,10 @@ button.wk-num:hover, button.wk-num:focus-visible { background: var(--accent-soft
 
 /* ---- primary person tick */
 .prim-cb { width: 1.1rem; height: 1.1rem; cursor: pointer; accent-color: var(--accent); }
+
+/* ---- sales status badges (accounts table) */
+.stage-badge { display: inline-block; padding: .1rem .6rem; border-radius: 999px; font-size: .82rem; font-weight: 600; white-space: nowrap; background: var(--gray-bg); color: var(--muted); }
+.stage-badge.stg-Won { background: var(--ok-bg); color: var(--ok); }
+.stage-badge.stg-Lost { background: var(--err-bg); color: var(--err); }
+.stage-badge.stg-In-progress { background: var(--info-bg); color: var(--info); }
+.stage-badge.stg-Pending { background: var(--warn-bg); color: var(--warn); }

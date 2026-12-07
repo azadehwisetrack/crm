@@ -123,6 +123,8 @@ function render() {
 }
 
 async function boot() {
+  // the service worker (sw.js) makes the browser re-check every file on each load, so uploaded updates always arrive
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   initNetworkBanner();
   installInputNormalizer();
   installShortcuts();

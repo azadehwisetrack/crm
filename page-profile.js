@@ -7,6 +7,7 @@ import { faText } from './normalize.js';
 import { shortcutEditor } from './shortcuts.js';
 import { getGcal, saveGcal, isEmail } from './gcal.js';
 import { flushPrefs } from './prefs.js';
+import { BUILD } from './i18n.js';
 
 // Reads a picture, crops it to a centered square and shrinks it (small data URL, saved in the user's profile).
 function toAvatar(file) {
@@ -90,6 +91,7 @@ export async function renderProfile(view) {
 
   view.append(el('div', { class: 'page-head' }, el('h1', {}, 'پروفایل')),
     el('div', { class: 'card profile-head' }, avatarNode(p, 88), el('div', {}, el('h2', { class: 'card-title' }, p.display_name), el('div', { class: 'muted small' }, auth.state.session?.user?.email || '', p.is_admin ? ' · مدیر سیستم' : ''),
+      el('div', { class: 'muted small' }, 'نسخهٔ برنامه: ' + BUILD),
       el('div', { class: 'actions top-gap' }, pick, del, file), aErr)),
     el('div', { class: 'grid-cards' }, el('div', { class: 'card' }, el('h2', { class: 'card-title' }, 'نام نمایشی'), nForm), el('div', { class: 'card' }, el('h2', { class: 'card-title' }, 'تغییر رمز عبور'), pForm)),
     gcalCard(),

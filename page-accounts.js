@@ -10,11 +10,25 @@ import { openImportDialog } from './import-dialog.js';
 import { deleteAccount } from './delete-dialogs.js';
 import { state } from './auth.js';
 import { openGrantDialog } from './account-access.js';
+import { STAGE_LABELS, STAGE_CHOICES } from './i18n.js';
 
 export async function renderAccounts(view) {
   const add = el('button', { type: 'button', class: 'btn primary' }, icon('plus', 17), el('span', { class: 'btn-label' }, 'اکانت جدید'));
   const prodImp = el('button', { type: 'button', class: 'btn ghost', title: 'ورود وضعیت محصولات از اکسل' }, icon('upload', 17), el('span', { class: 'btn-label' }, 'وضعیت محصولات (اکسل)'));
   const lists = await loadLists().catch((e) => { toastError(e); return { fields: [] }; });
+  const products = await api.activeProducts().catch(() => []);
+  const stageLabel = (s) => STAGE_LABELS[s] || '';
+  const noStatus = (m) => Object.assign(new Error(m), { userMessage: m });
+  // One column per product with the account's sales status (filter it like any column; it is also in the Excel export; click a cell to change it)
+  const productCols = products.map((p) => ({
+    key: 'prod_' + p.id, title: p.name, width: 125, value: (a) => stageLabel(a.stages?.[p.id]),
+    render: (a) => { const s = a.stages?.[p.id]; return s ? el('span', { class: 'stage-badge stg-' + s.replace(' ', '-') }, stageLabel(s)) : '—'; },
+    edit: {
+      type: 'select', options: () => STAGE_CHOICES.map((s) => ({ value: s, label: stageLabel(s) })),
+      getValue: (a) => (STAGE_CHOICES.includes(a.stages?.[p.id]) ? a.stages[p.id] : ''),
+      save: async (a, v) => { if (!v) throw noStatus('وضعیت را انتخاب کنید.'); await api.setProductStatus(a.id, p.id, v); return { stages: { ...(a.stages || {}), [p.id]: v } }; },
+    },
+  }));
   // Cells are edited in place (click a cell); the arrow button on each row opens the account page.
   const t = dataTable({
     id: 'accounts', title: 'اکانت‌ها', defaultSort: { key: 'name', dir: 'asc' }, emptyText: 'هنوز اکانتی تعریف نشده است.', actions: [add, prodImp],
@@ -28,6 +42,7 @@ export async function renderAccounts(view) {
       { key: 'district', title: 'منطقه', width: 120, value: (a) => a.district, edit: accountEdit('district'), bulk: textBulk('district') },
       { key: 'address', title: 'آدرس', width: 280, value: (a) => a.address, edit: accountEdit('address', { type: 'textarea' }), bulk: textBulk('address', { type: 'textarea' }) },
       { key: 'field', title: 'حوزه فعالیت', width: 150, value: (a) => a.activity_fields?.name, edit: accountFieldEdit(lists.fields || []), bulk: accountFieldBulk(lists.fields || []) },
+      ...productCols,
       { key: 'p_name', title: 'نام شخص', width: 160, value: (a) => a.p_name },
       { key: 'p_job', title: 'سمت شخص', width: 140, value: (a) => a.p_job },
       { key: 'p_mobile', title: 'موبایل شخص', width: 140, value: (a) => a.p_mobile, render: (a) => (a.p_mobile ? phoneCell(a.p_mobile) : '—') },
@@ -46,10 +61,12 @@ export async function renderAccounts(view) {
   prodImp.addEventListener('click', () => openImportDialog('productstatus', { onDone: () => {} }));
   async function load() {
     try {
-      const [accs, prims] = await Promise.all([api.accounts(), api.accountPrimaries()]);
+      const [accs, prims, opps] = await Promise.all([api.accounts(), api.accountPrimaries(), api.allOpps()]);
       const byAcc = new Map(prims.map((x) => [x.account_id, x]));
+      const stagesOf = new Map();
+      for (const o of opps) { if (!stagesOf.has(o.account_id)) stagesOf.set(o.account_id, {}); stagesOf.get(o.account_id)[o.product_id] = o.stage; }
       // the primary person is the one THIS user chose (or the account's default one)
-      t.setRows(accs.filter((a) => a.status === 'active').map((a) => { const p = byAcc.get(a.id); return { ...a, p_name: p?.person_name || null, p_job: p?.job_title || null, p_mobile: p?.mobile || null }; }));
+      t.setRows(accs.filter((a) => a.status === 'active').map((a) => { const p = byAcc.get(a.id); return { ...a, stages: stagesOf.get(a.id) || {}, p_name: p?.person_name || null, p_job: p?.job_title || null, p_mobile: p?.mobile || null }; }));
     } catch (e) { toastError(e); }
   }
   await load();

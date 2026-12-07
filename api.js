@@ -99,6 +99,8 @@ export const api = {
   personLinks: async (personId) => (await q(sb.from('account_contacts').select('accounts(id,name)').eq('contact_id', personId).eq('status', 'active'))).map((r) => r.accounts).filter(Boolean),
   // Primary person of an account, as the current user sees it (own choice, else the default = first defined person)
   accountPrimary: (accountId) => q(sb.from('v_account_primary').select('contact_id').eq('account_id', accountId).maybeSingle()),
+  // Sales status of every account for every product (account_id, product_id, stage) - one request set, cached
+  allOpps: () => cached('allOpps', () => pagedAll('opportunities', 'account_id,product_id,stage', ['account_id', 'product_id', 'id'])),
   accountPrimaries: () => cached('primaries', () => pagedAll('v_account_primary', 'account_id,contact_id,person_name,job_title,mobile', ['account_id'])),
   setPrimaryPerson: (accountId, contactId) => w(sb.from('account_primary_choice').upsert({ account_id: accountId, contact_id: contactId }, { onConflict: 'account_id,user_id' })),
   createPerson: (row) => w(sb.from('contacts').insert(row).select('id').single()),

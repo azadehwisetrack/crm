@@ -1,3 +1,6 @@
+// Shown in the profile page: lets you check that the newest files are really the ones running.
+export const BUILD = '2026-12-06 · c';
+
 export const t = {
   appName: 'CRM نوآوران شریف',
   login: 'ورود', email: 'ایمیل', password: 'رمز عبور', logout: 'خروج',
