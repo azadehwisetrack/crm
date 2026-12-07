@@ -97,6 +97,16 @@ export const api = {
   personByMobile: (mobile) => q(sb.from('contacts').select('first_name,last_name').eq('mobile', mobile).maybeSingle()),
   // Active accounts a person belongs to: [{ id, name }]
   personLinks: async (personId) => (await q(sb.from('account_contacts').select('accounts(id,name)').eq('contact_id', personId).eq('status', 'active'))).map((r) => r.accounts).filter(Boolean),
+  // ---- tags (settings: create / rename / delete; accounts: attach)
+  tags: () => cached('tags', () => q(sb.from('tags').select('*').order('name'))),
+  accountTags: () => cached('accountTags', () => pagedAll('account_tags', 'account_id,tag_id', ['account_id', 'tag_id'])),
+  accountTagIds: async (accountId) => (await q(sb.from('account_tags').select('tag_id').eq('account_id', accountId))).map((r) => r.tag_id),
+  createTag: (row) => w(sb.from('tags').insert(row).select().single()),
+  updateTag: (id, patch) => w(sb.from('tags').update(patch).eq('id', id).select().single()),
+  deleteTag: async (id) => { const rows = await w(sb.from('tags').delete().eq('id', id).select()); if (!rows || !rows.length) throw Object.assign(new Error('x'), { userMessage: 'حذف انجام نشد.' }); },
+  setAccountTags: (accountId, tagIds) => rpcw(sb.rpc('rpc_set_account_tags', { p_account: accountId, p_tags: tagIds })).then(bust),
+  bulkTagAccounts: (ids, tagIds, remove = false) => rpcw(sb.rpc('rpc_bulk_tag_accounts', { p_accounts: ids, p_tags: tagIds, p_remove: remove })).then(bust),
+
   // Primary person of an account, as the current user sees it (own choice, else the default = first defined person)
   accountPrimary: (accountId) => q(sb.from('v_account_primary').select('contact_id').eq('account_id', accountId).maybeSingle()),
   // Sales status of every account for every product (account_id, product_id, stage) - one request set, cached

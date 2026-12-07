@@ -14,6 +14,7 @@ import { openTaskDialog } from './dlg-task.js';
 import { deleteAccount } from './delete-dialogs.js';
 import { state } from './auth.js';
 import { accessCard } from './account-access.js';
+import { tagsView, openAccountTagsDialog } from './tags-ui.js';
 
 const ibtn = (name, label, fn, cls = 'icon-btn') => { const b = el('button', { type: 'button', class: cls, title: label, 'aria-label': label }, icon(name, 16)); b.addEventListener('click', fn); return b; };
 
@@ -23,17 +24,18 @@ export async function renderAccount(view, { params }) {
   async function load() {
     if (!d) view.append(el('div', { class: 'card muted' }, 'در حال بارگذاری…'));
     try {
-      const [account, persons, products, opps, tasks, lists, prim] = await Promise.all([api.account(id), api.accountPersons(id), api.activeProducts(), api.accountOpps(id), api.accountTasks(id), loadLists(), api.accountPrimary(id)]);
-      d = { account, persons, products, opps, tasks, lists, primaryId: prim?.contact_id ?? null };
+      const [account, persons, products, opps, tasks, lists, prim, allTags, tagIds] = await Promise.all([api.account(id), api.accountPersons(id), api.activeProducts(), api.accountOpps(id), api.accountTasks(id), loadLists(), api.accountPrimary(id), api.tags(), api.accountTagIds(id)]);
+      d = { account, persons, products, opps, tasks, lists, primaryId: prim?.contact_id ?? null, allTags, tagIds };
     } catch (e) { if (!d) { clear(view); view.append(el('div', { class: 'card error' }, 'بارگذاری اکانت ناموفق بود.')); } toastError(e); return; }
     build();
   }
 
   function build() {
     clear(view);
-    const { account, persons, products, opps, tasks, lists, primaryId } = d;
+    const { account, persons, products, opps, tasks, lists, primaryId, allTags, tagIds } = d;
     if (!account) { view.append(el('div', { class: 'card' }, 'اکانت پیدا نشد. ', el('a', { href: '#/accounts' }, 'بازگشت به اکانت‌ها'))); return; }
-    const info = [['تلفن', account.landline ? phoneCell(account.landline) : null], ['شهر', account.city], ['منطقه', account.district], ['آدرس', account.address], ['حوزه فعالیت', account.activity_fields?.name]];
+    const info = [['تلفن', account.landline ? phoneCell(account.landline) : null], ['شهر', account.city], ['منطقه', account.district], ['آدرس', account.address], ['حوزه فعالیت', account.activity_fields?.name],
+      ['تگ‌ها', tagsView(allTags.filter((t) => tagIds.includes(t.id)), () => openAccountTagsDialog({ account, current: tagIds, onSaved: () => load() }))]];
     const editBtn = el('button', { type: 'button', class: 'btn' }, icon('edit', 16), 'ویرایش');
     editBtn.addEventListener('click', () => openAccountDialog({ account, onSaved: load }));
     const delBtn = state.profile?.is_admin ? el('button', { type: 'button', class: 'btn ghost danger' }, icon('trash', 16), 'حذف اکانت') : null;

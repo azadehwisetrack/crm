@@ -141,3 +141,18 @@ button.wk-num:hover, button.wk-num:focus-visible { background: var(--accent-soft
 .stage-badge.stg-Lost { background: var(--err-bg); color: var(--err); }
 .stage-badge.stg-In-progress { background: var(--info-bg); color: var(--info); }
 .stage-badge.stg-Pending { background: var(--warn-bg); color: var(--warn); }
+
+/* ---- tags */
+.tags-cell { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .25rem; }
+.tag-badge { display: inline-block; padding: .05rem .6rem; border-radius: 999px; font-size: .8rem; font-weight: 600; white-space: nowrap; background: var(--gray-bg); color: var(--muted); }
+.tag-badge.c-blue { background: var(--info-bg); color: var(--info); }
+.tag-badge.c-green { background: var(--ok-bg); color: var(--ok); }
+.tag-badge.c-amber { background: var(--warn-bg); color: var(--warn); }
+.tag-badge.c-red { background: var(--err-bg); color: var(--err); }
+.tag-badge.c-purple { background: #ece6f7; color: #5b3d99; }
+.tag-badge.c-teal { background: #dff3f1; color: #17635b; }
+.tag-badge.c-pink { background: #fbe4ee; color: #a3295b; }
+@media (prefers-color-scheme: dark) { .tag-badge.c-purple { background: #3a2f55; color: #cdbcf2; } .tag-badge.c-teal { background: #1f4a46; color: #a9e0d9; } .tag-badge.c-pink { background: #55293c; color: #f3b9d1; } }
+.tag-add { all: unset; display: inline-grid; place-items: center; width: 1.4rem; height: 1.4rem; border-radius: 50%; cursor: pointer; color: var(--muted); }
+.tag-add:hover, .tag-add:focus-visible { background: var(--hover); color: var(--accent); }
+.tag-list { max-height: 260px; }

@@ -8,6 +8,7 @@ import { shortcutEditor } from './shortcuts.js';
 import { buildBackup, downloadBlob, markBackupDone, lastBackup } from './export.js';
 import { formatDateTime } from './jalali.js';
 import { renderLogins } from './settings-logins.js';
+import { renderTagsSettings } from './settings-tags.js';
 
 // Admin only. One editable list per tab (the same table component: sort, filter, gear, Excel export / import).
 const TABS = [
@@ -17,6 +18,7 @@ const TABS = [
   { key: 'types', title: 'نوع کار', table: 'task_types', hint: 'پیش‌فرض: تماس، جلسه، یادداشت. می‌توانید ویرایش، اضافه یا حذف کنید.' },
   { key: 'products', title: 'محصولات', table: 'products', hint: 'محصولات در صفحهٔ هر اکانت با «وضعیت فروش» نمایش داده می‌شوند.' },
   { key: 'fields', title: 'حوزه فعالیت اکانت‌ها', table: 'activity_fields', hint: 'گزینه‌های «حوزه فعالیت» در فرم اکانت.' },
+  { key: 'tags', title: 'تگ‌ها' },
   { key: 'shortcuts', title: 'میانبرها' },
   { key: 'backup', title: 'پشتیبان‌گیری' },
 ];
@@ -92,7 +94,7 @@ export async function renderSettings(view, { params }) {
   if (tab.key === 'backup') backupCard(host);
   else if (tab.key === 'shortcuts') host.append(el('div', { class: 'card' }, shortcutEditor()));
   else {
-    try { if (tab.key === 'logins') await renderLogins(host); else await listEditor(host, tab); }
+    try { if (tab.key === 'logins') await renderLogins(host); else if (tab.key === 'tags') await renderTagsSettings(host); else await listEditor(host, tab); }
     catch (e) { console.error(e); host.append(el('div', { class: 'card error' }, 'بارگذاری ناموفق بود: ' + friendlyError(e))); }
   }
 }

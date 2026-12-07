@@ -10,6 +10,7 @@ import { openImportDialog } from './import-dialog.js';
 import { deleteAccount } from './delete-dialogs.js';
 import { state } from './auth.js';
 import { openGrantDialog } from './account-access.js';
+import { tagsView, openAccountTagsDialog, openBulkTagsDialog } from './tags-ui.js';
 import { STAGE_LABELS, STAGE_CHOICES } from './i18n.js';
 
 export async function renderAccounts(view) {
@@ -18,6 +19,8 @@ export async function renderAccounts(view) {
   const lists = await loadLists().catch((e) => { toastError(e); return { fields: [] }; });
   const products = await api.activeProducts().catch(() => []);
   const stageLabel = (s) => STAGE_LABELS[s] || '';
+  let tagList = [];                                   // all tags (refreshed by load())
+  const tagById = () => new Map(tagList.map((t) => [t.id, t]));
   const noStatus = (m) => Object.assign(new Error(m), { userMessage: m });
   // One column per product with the account's sales status (filter it like any column; it is also in the Excel export; click a cell to change it)
   const productCols = products.map((p) => ({
@@ -34,7 +37,8 @@ export async function renderAccounts(view) {
     id: 'accounts', title: 'اکانت‌ها', defaultSort: { key: 'name', dir: 'asc' }, emptyText: 'هنوز اکانتی تعریف نشده است.', actions: [add, prodImp],
     onImport: () => openImportDialog('accounts', { onDone: load }),
     onBulk: (rows, patch) => api.bulkUpdateAccounts(rows.map((r) => r.id), patch),
-    bulkActions: state.profile?.is_admin ? [{ label: 'سپردن به کاربر…', icon: 'users', run: (rows) => openGrantDialog(rows) }] : [],
+    bulkActions: [{ label: 'تگ‌گذاری گروهی…', icon: 'tag', run: (rows) => openBulkTagsDialog(rows, load) },
+      ...(state.profile?.is_admin ? [{ label: 'سپردن به کاربر…', icon: 'users', run: (rows) => openGrantDialog(rows) }] : [])],
     columns: [
       { key: 'name', title: 'عنوان', width: 240, value: (a) => a.name, render: (a) => el('a', { href: '#/account/' + a.id }, a.name), edit: accountEdit('name', { required: true }) },
       { key: 'phone', title: 'تلفن', width: 140, value: (a) => a.landline, render: (a) => (a.landline ? phoneCell(a.landline) : '—'), edit: accountEdit('landline', { num: true }), bulk: textBulk('landline') },
@@ -42,6 +46,9 @@ export async function renderAccounts(view) {
       { key: 'district', title: 'منطقه', width: 120, value: (a) => a.district, edit: accountEdit('district'), bulk: textBulk('district') },
       { key: 'address', title: 'آدرس', width: 280, value: (a) => a.address, edit: accountEdit('address', { type: 'textarea' }), bulk: textBulk('address', { type: 'textarea' }) },
       { key: 'field', title: 'حوزه فعالیت', width: 150, value: (a) => a.activity_fields?.name, edit: accountFieldEdit(lists.fields || []), bulk: accountFieldBulk(lists.fields || []) },
+      // Tags: several per account. The filter lists every tag separately (a row matches when it has ANY ticked tag); the cell has a button to edit them.
+      { key: 'tags', title: 'تگ‌ها', width: 230, value: (a) => (a.tag_names || []).join('، '), values: (a) => a.tag_names || [],
+        render: (a, ctx) => { const m = tagById(); return tagsView((a.tag_ids || []).map((id) => m.get(id)).filter(Boolean), () => openAccountTagsDialog({ account: a, current: a.tag_ids || [], onSaved: (ids) => { const mm = tagById(); ctx.update({ tag_ids: ids, tag_names: ids.map((i) => mm.get(i)?.name).filter(Boolean) }); } })); } },
       ...productCols,
       { key: 'p_name', title: 'نام شخص', width: 160, value: (a) => a.p_name },
       { key: 'p_job', title: 'سمت شخص', width: 140, value: (a) => a.p_job },
@@ -61,12 +68,16 @@ export async function renderAccounts(view) {
   prodImp.addEventListener('click', () => openImportDialog('productstatus', { onDone: () => {} }));
   async function load() {
     try {
-      const [accs, prims, opps] = await Promise.all([api.accounts(), api.accountPrimaries(), api.allOpps()]);
+      const [accs, prims, opps, tags, links] = await Promise.all([api.accounts(), api.accountPrimaries(), api.allOpps(), api.tags(), api.accountTags()]);
+      tagList = tags;
+      const tm = tagById(), tagsOf = new Map();
+      for (const l of links) { if (!tagsOf.has(l.account_id)) tagsOf.set(l.account_id, []); tagsOf.get(l.account_id).push(l.tag_id); }
       const byAcc = new Map(prims.map((x) => [x.account_id, x]));
       const stagesOf = new Map();
       for (const o of opps) { if (!stagesOf.has(o.account_id)) stagesOf.set(o.account_id, {}); stagesOf.get(o.account_id)[o.product_id] = o.stage; }
       // the primary person is the one THIS user chose (or the account's default one)
-      t.setRows(accs.filter((a) => a.status === 'active').map((a) => { const p = byAcc.get(a.id); return { ...a, stages: stagesOf.get(a.id) || {}, p_name: p?.person_name || null, p_job: p?.job_title || null, p_mobile: p?.mobile || null }; }));
+      t.setRows(accs.filter((a) => a.status === 'active').map((a) => { const p = byAcc.get(a.id); const ids = (tagsOf.get(a.id) || []).filter((i) => tm.has(i)).sort((x, y) => tm.get(x).name.localeCompare(tm.get(y).name, 'fa'));
+        return { ...a, tag_ids: ids, tag_names: ids.map((i) => tm.get(i).name), stages: stagesOf.get(a.id) || {}, p_name: p?.person_name || null, p_job: p?.job_title || null, p_mobile: p?.mobile || null }; }));
     } catch (e) { toastError(e); }
   }
   await load();

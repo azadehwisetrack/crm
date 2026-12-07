@@ -60,7 +60,12 @@ export function dataTable({ id, title = '', columns, rows = [], actions = [], on
   // Does a row pass the quick search, the chip and every column filter (except the column `skipKey`)?
   function passes(r, skipKey = null, qn = normFa(quick)) {
     if (qn && !searchKey(r).includes(qn)) return false;
-    for (const k of Object.keys(colSel)) if (k !== skipKey && !colSel[k].has(txt(byKey.get(k), r))) return false;
+    for (const k of Object.keys(colSel)) {
+      if (k === skipKey) continue;
+      const c = byKey.get(k), set = colSel[k];
+      if (c.values) { const vs = c.values(r); if (!(vs.length ? vs.some((v) => set.has(v)) : set.has(''))) return false; }   // multi-value column: any of its values may match
+      else if (!set.has(txt(c, r))) return false;
+    }
     if (chipKey) { const ch = chips.find((x) => x.key === chipKey); if (ch && !ch.test(r)) return false; }
     return true;
   }
@@ -99,7 +104,11 @@ export function dataTable({ id, title = '', columns, rows = [], actions = [], on
     closePop();
     const counts = new Map();
     const qn = normFa(quick);
-    for (const r of data) if (passes(r, c.key, qn)) { const v = txt(c, r); counts.set(v, (counts.get(v) || 0) + 1); }
+    for (const r of data) {
+      if (!passes(r, c.key, qn)) continue;
+      const vs = c.values ? (c.values(r).length ? c.values(r) : ['']) : [txt(c, r)];
+      for (const v of vs) counts.set(v, (counts.get(v) || 0) + 1);
+    }
     // c.filterSort === 'desc' lists the values from big to small (e.g. newest dates first); empty values stay last
     const values = [...counts.keys()].sort(c.filterSort === 'desc' ? (a, b) => (a === '' ? 1 : b === '' ? -1 : cmpText(b, a)) : cmpText);
     const cur = colSel[c.key];
