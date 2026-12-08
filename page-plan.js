@@ -76,12 +76,12 @@ export async function renderPlan(view) {
     let rows;
     try { rows = await api.userTasksOnDate(user.id, iso); } catch (e) { if (my === seq) { clear(result); result.append(el('p', { class: 'error' }, 'بارگذاری برنامه ناموفق بود.')); toastError(e); } return; }
     if (my !== seq) return;
-    rows = rows.filter((t) => t.status_kind !== 'cancelled' && (typeId == null || t.type_id === typeId));
+    rows = rows.filter((t) => t.status_kind === 'todo' && (typeId == null || t.type_id === typeId));   // only tasks still TO DO (not done, not cancelled)
     count = rows.length;
     text.value = buildPlanText(iso, user.name, rows);
     copyBtn.disabled = false;
     const typeName = typeId == null ? '' : ` از نوع «${(lists.types || []).find((x) => x.id === typeId)?.name || ''}»`;
-    info.textContent = count ? `${count} کار${typeName} برای ${user.name} در ${weekdayName(iso)} ${formatDate(iso)} (کارهای کنسل‌شده در متن نمی‌آیند). می‌توانید متن را قبل از کپی ویرایش کنید.` : `برای ${user.name} در این روز کاری${typeName} ثبت نشده است.`;
+    info.textContent = count ? `${count} کار${typeName} برای ${user.name} در ${weekdayName(iso)} ${formatDate(iso)} (فقط کارهای «برای انجام» در متن می‌آیند؛ انجام‌شده‌ها و کنسل‌شده‌ها نه). می‌توانید متن را قبل از کپی ویرایش کنید.` : `برای ${user.name} در این روز کاریِ «برای انجام»${typeName} ثبت نشده است.`;
     clear(result);
     result.append(el('div', { class: 'plan-head' }, el('h2', { class: 'card-title' }, `برنامهٔ ${user.name}`), copyBtn), info, text);
   }

@@ -146,6 +146,6 @@ export function taskRowClass() {
 // The three clickable labels above the tasks table.
 export const taskChips = () => [
   { key: 'past', label: 'گذشته (برای انجام)', cls: 'lg-over', test: (r) => r.status_kind === 'todo' && r.due_date < today() },
-  { key: 'today', label: 'امروز', cls: 'lg-today', test: (r) => r.due_date === today() && r.status_kind !== 'cancelled' },
+  { key: 'today', label: 'امروز', cls: 'lg-today', test: (r) => r.due_date === today() && r.status_kind === 'todo' },    // today's tasks that are still TO DO
   { key: 'cancelled', label: 'کنسل شده', cls: 'lg-done', test: (r) => r.status_kind === 'cancelled' },
 ];
