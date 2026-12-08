@@ -7,6 +7,7 @@ import { accountPicker } from './account-picker.js';
 import { todayTehran, formatTime } from './jalali.js';
 import { faText } from './normalize.js';
 import { deleteTask } from './delete-dialogs.js';
+import { state } from './auth.js';
 import { getGcal, gcalUrl, downloadIcs, isEmail } from './gcal.js';
 import { isPastTask, isClosedKind, PAST_ALARM_MSG, CLOSED_ALARM_MSG } from './tasks-ui.js';
 import { ensureNotificationPermission } from './reminders.js';
@@ -38,7 +39,8 @@ export async function openTaskDialog({ task = null, copyFrom = null, account = n
   const date = dateField('تاریخ', { iso: src?.due_date ?? todayTehran(), required: true });
   const time = timeField('ساعت', src ? String(src.due_time).slice(0, 5) : formatTime(new Date()));
   const typeSel = selectEl([{ value: '', label: '—' }, ...lists.types.map((x) => ({ value: x.id, label: x.name }))], src ? (src.type_id ?? '') : (lists.types[0]?.id ?? ''));
-  const userSel = selectEl([{ value: '', label: '—' }, ...lists.users.map((x) => ({ value: x.id, label: x.name }))], src?.user_id ?? '');
+  // a NEW task is assigned to the logged-in user by default (the task user linked to his/her login); edits and copies keep the original user
+  const userSel = selectEl([{ value: '', label: '—' }, ...lists.users.map((x) => ({ value: x.id, label: x.name }))], src ? (src.user_id ?? '') : (state.profile?.task_user_id ?? ''));
   const todo = lists.statuses.find((s) => s.kind === 'todo') || lists.statuses[0];
   // A copy always starts as "to do", even when the original is done.
   const statusSel = selectEl([{ value: '', label: '—' }, ...lists.statuses.map((x) => ({ value: x.id, label: x.name }))], task ? (task.status_id ?? '') : (todo?.id ?? ''));
