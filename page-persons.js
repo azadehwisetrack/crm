@@ -7,6 +7,7 @@ import { personEdit, textBulk } from './edits.js';
 import { openPersonDialog } from './dlg-person.js';
 import { openImportDialog } from './import-dialog.js';
 import { deletePerson } from './delete-dialogs.js';
+import { lastTaskColumns, withLastTask } from './last-task-cols.js';
 import { state } from './auth.js';
 
 export async function renderPersons(view) {
@@ -23,6 +24,7 @@ export async function renderPersons(view) {
       { key: 'job', title: 'عنوان شغلی', width: 150, value: (p) => p.job_title, edit: personEdit('job_title'), bulk: textBulk('job_title') },
       { key: 'accounts', title: 'اکانت', width: 240, value: (p) => accountsOf(p).map((a) => a.name).join('، '),
         render: (p) => { const a = accountsOf(p); return a.length ? a.map((x, i) => [i ? '، ' : '', el('a', { href: '#/account/' + x.id }, x.name)]) : '—'; } },
+      ...lastTaskColumns(),
       { key: 'edit', title: '', width: 90, noSort: true, noFilter: true, noExport: true, value: () => '',
         render: (p) => {
           const b = el('button', { type: 'button', class: 'icon-btn', title: 'ویرایش', 'aria-label': 'ویرایش شخص' }, icon('edit', 16)); b.addEventListener('click', () => openPersonDialog({ person: p, onSaved: load }));
@@ -34,6 +36,12 @@ export async function renderPersons(view) {
   });
   view.append(el('div', { class: 'page-head' }, el('h1', {}, 'اشخاص')), el('div', { class: 'card flush' }, t.root));
   add.addEventListener('click', () => openPersonDialog({ onSaved: load }));
-  async function load() { try { t.setRows(await api.persons()); } catch (e) { toastError(e); } }
+  async function load() {
+    try {
+      const [people, lasts] = await Promise.all([api.persons(), api.personLastTasks()]);
+      const lastOf = new Map(lasts.map((x) => [x.person_id, x]));
+      t.setRows(people.map((p) => withLastTask(p, lastOf.get(p.id))));
+    } catch (e) { toastError(e); }
+  }
   await load();
 }

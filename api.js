@@ -107,6 +107,10 @@ export const api = {
   setAccountTags: (accountId, tagIds) => rpcw(sb.rpc('rpc_set_account_tags', { p_account: accountId, p_tags: tagIds })).then(bust),
   bulkTagAccounts: (ids, tagIds, remove = false) => rpcw(sb.rpc('rpc_bulk_tag_accounts', { p_accounts: ids, p_tags: tagIds, p_remove: remove })).then(bust),
 
+  // Last task of every account / person (views v_account_last_task, v_person_last_task) - cached
+  accountLastTasks: () => cached('accLast', () => pagedAll('v_account_last_task', '*', ['account_id'])),
+  personLastTasks: () => cached('perLast', () => pagedAll('v_person_last_task', '*', ['person_id'])),
+
   // Primary person of an account, as the current user sees it (own choice, else the default = first defined person)
   accountPrimary: (accountId) => q(sb.from('v_account_primary').select('contact_id').eq('account_id', accountId).maybeSingle()),
   // Sales status of every account for every product (account_id, product_id, stage) - one request set, cached

@@ -11,6 +11,7 @@ import { deleteAccount } from './delete-dialogs.js';
 import { state } from './auth.js';
 import { openGrantDialog } from './account-access.js';
 import { tagsView, openAccountTagsDialog, openBulkTagsDialog } from './tags-ui.js';
+import { lastTaskColumns, withLastTask } from './last-task-cols.js';
 import { STAGE_LABELS, STAGE_CHOICES } from './i18n.js';
 
 export async function renderAccounts(view) {
@@ -53,6 +54,7 @@ export async function renderAccounts(view) {
       { key: 'p_name', title: 'نام شخص', width: 160, value: (a) => a.p_name },
       { key: 'p_job', title: 'سمت شخص', width: 140, value: (a) => a.p_job },
       { key: 'p_mobile', title: 'موبایل شخص', width: 140, value: (a) => a.p_mobile, render: (a) => (a.p_mobile ? phoneCell(a.p_mobile) : '—') },
+      ...lastTaskColumns(),
       { key: 'open', title: '', width: 90, noSort: true, noFilter: true, noExport: true, value: () => '',
         render: (a) => {
           const open = el('a', { class: 'icon-btn', href: '#/account/' + a.id, title: 'باز کردن صفحهٔ اکانت', 'aria-label': 'باز کردن صفحهٔ اکانت' }, icon('left', 16));
@@ -68,7 +70,8 @@ export async function renderAccounts(view) {
   prodImp.addEventListener('click', () => openImportDialog('productstatus', { onDone: () => {} }));
   async function load() {
     try {
-      const [accs, prims, opps, tags, links] = await Promise.all([api.accounts(), api.accountPrimaries(), api.allOpps(), api.tags(), api.accountTags()]);
+      const [accs, prims, opps, tags, links, lasts] = await Promise.all([api.accounts(), api.accountPrimaries(), api.allOpps(), api.tags(), api.accountTags(), api.accountLastTasks()]);
+      const lastOf = new Map(lasts.map((x) => [x.account_id, x]));
       tagList = tags;
       const tm = tagById(), tagsOf = new Map();
       for (const l of links) { if (!tagsOf.has(l.account_id)) tagsOf.set(l.account_id, []); tagsOf.get(l.account_id).push(l.tag_id); }
@@ -77,7 +80,7 @@ export async function renderAccounts(view) {
       for (const o of opps) { if (!stagesOf.has(o.account_id)) stagesOf.set(o.account_id, {}); stagesOf.get(o.account_id)[o.product_id] = o.stage; }
       // the primary person is the one THIS user chose (or the account's default one)
       t.setRows(accs.filter((a) => a.status === 'active').map((a) => { const p = byAcc.get(a.id); const ids = (tagsOf.get(a.id) || []).filter((i) => tm.has(i)).sort((x, y) => tm.get(x).name.localeCompare(tm.get(y).name, 'fa'));
-        return { ...a, tag_ids: ids, tag_names: ids.map((i) => tm.get(i).name), stages: stagesOf.get(a.id) || {}, p_name: p?.person_name || null, p_job: p?.job_title || null, p_mobile: p?.mobile || null }; }));
+        return withLastTask({ ...a, tag_ids: ids, tag_names: ids.map((i) => tm.get(i).name), stages: stagesOf.get(a.id) || {}, p_name: p?.person_name || null, p_job: p?.job_title || null, p_mobile: p?.mobile || null }, lastOf.get(a.id)); }));
     } catch (e) { toastError(e); }
   }
   await load();
