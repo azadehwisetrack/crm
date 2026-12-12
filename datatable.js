@@ -2,6 +2,7 @@ import { el, clear, openDialog, toast, friendlyError, pager } from './ui.js';
 import { icon } from './icons.js';
 import { normFa } from './normalize.js';
 import { getPref, setPref } from './prefs.js';
+import { api } from './api.js';
 import { makeXlsx } from './xlsx-write.js';
 import { downloadBlob } from './export.js';
 import { todayTehran, formatDate, parseDateInput, parseTimeInput } from './jalali.js';
@@ -22,7 +23,7 @@ const COLL = new Intl.Collator('fa');
 const COLL_NUM = new Intl.Collator('fa', { numeric: true });
 const cmpText = (a, b) => (a === '' ? 1 : b === '' ? -1 : COLL_NUM.compare(String(a), String(b)));
 
-export function dataTable({ id, title = '', columns, rows = [], actions = [], onImport = null, onBulk = null, bulkActions = [], onRowClick = null, rowClass = null, chips = [], emptyText = 'موردی وجود ندارد.', defaultSort = null, exportName = null }) {
+export function dataTable({ id, title = '', columns, rows = [], actions = [], onImport = null, onRefresh = null, onBulk = null, bulkActions = [], onRowClick = null, rowClass = null, chips = [], emptyText = 'موردی وجود ندارد.', defaultSort = null, exportName = null }) {
   let data = rows, page = 0;
   const prefKey = 'table:' + id;
   const P = () => getPref(prefKey, {}) || {};
@@ -547,7 +548,16 @@ export function dataTable({ id, title = '', columns, rows = [], actions = [], on
     openDialog('تنظیمات جدول' + (title ? ' — ' + title : ''), body);
   }
 
+  // Refresh icon: re-reads the data of THIS table only (the page, your filters, sort and selection stay as they are).
+  async function doRefresh() {
+    refreshBtn.disabled = true; refreshBtn.classList.add('spinning');
+    try { api.clearCache(); await onRefresh(); toast('اطلاعات جدول بروز شد.', 'ok', 1500); }
+    catch (e) { console.error(e); toast(friendlyError(e), 'error'); }
+    finally { refreshBtn.disabled = false; refreshBtn.classList.remove('spinning'); }
+  }
   const tbtn = (name, label, fn, cls = 'btn ghost') => { const b = el('button', { type: 'button', class: cls, title: label, 'aria-label': label }, icon(name, 17), el('span', { class: 'btn-label' }, label)); b.addEventListener('click', fn); return b; };
+  const refreshBtn = onRefresh ? tbtn('refresh', 'بروزرسانی اطلاعات جدول', doRefresh) : null;
+  if (refreshBtn) refreshBtn.classList.add('icon-only');
   const search = el('input', { type: 'search', placeholder: 'جستجو در جدول…', 'aria-label': 'جستجو در جدول' });
   search.value = quick;
   let searchTimer = null;
@@ -557,7 +567,7 @@ export function dataTable({ id, title = '', columns, rows = [], actions = [], on
   clearBtn.addEventListener('click', clearAllFilters);
   const toolbar = el('div', { class: 'dt-toolbar' },
     el('div', { class: 'dt-search' }, icon('search', 16), search), countEl, clearBtn,
-    el('div', { class: 'dt-tools' }, ...actions, onImport ? tbtn('upload', 'ورود از اکسل', onImport) : null, tbtn('download', 'خروجی اکسل', exportXlsx), tbtn('gear', 'تنظیمات جدول', openGear)));
+    el('div', { class: 'dt-tools' }, ...actions, onRefresh ? refreshBtn : null, onImport ? tbtn('upload', 'ورود از اکسل', onImport) : null, tbtn('download', 'خروجی اکسل', exportXlsx), tbtn('gear', 'تنظیمات جدول', openGear)));
   const root = el('div', { class: 'dt-root' }, chipBar, toolbar, selBar, el('div', { class: 'table-wrap' }, table), foot);
   drawHead(); drawBody();
   return { root, setRows(r) { data = r; dirty(); drawBody(); }, refresh() { dirty(); drawHead(); drawBody(); }, getRows: processed };

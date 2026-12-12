@@ -6,21 +6,36 @@ import { dataTable } from './datatable.js';
 import { taskColumns, taskRowClass, isPastTask, today as todayDay } from './tasks-ui.js';
 import { todayTehran, formatDate, weekdayName, addDays } from './jalali.js';
 import { openWeeklyDetail } from './weekly-detail.js';
+import { openTodoList, openWonList } from './dashboard-lists.js';
+import { attachDatePicker } from './calendar.js';
+import { parseDateInput } from './jalali.js';
 
-const stat = (iconName, cls, value, text) => el('div', { class: 'stat ' + cls }, el('div', { class: 'stat-icon' }, icon(iconName, 22)), el('div', {}, el('div', { class: 'stat-value' }, String(value ?? 0)), el('div', { class: 'muted' }, text)));
+// The three cards are clickable: they open the list behind the number.
+const stat = (iconName, cls, value, text, onClick) => cardClick(el('div', { class: 'stat ' + cls + (onClick ? ' clickable' : ''), role: onClick ? 'button' : null, tabindex: onClick ? '0' : null, title: onClick ? 'نمایش لیست' : null }, el('div', { class: 'stat-icon' }, icon(iconName, 22)), el('div', {}, el('div', { class: 'stat-value' }, String(value ?? 0)), el('div', { class: 'muted' }, text))), onClick);
+function cardClick(node, onClick) { if (onClick) { node.addEventListener('click', onClick); node.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } }); } return node; }
 
 // "عملکرد هفته": wins per product, meetings (done / cancelled) and brand-new touched accounts for one week (Saturday..Friday).
 function weeklyReportCard() {
   let anchor = null;                          // null = this week, otherwise the ISO date of the shown week's Saturday
-  const range = el('b', { class: 'wk-range' });
+  const range = el('div', { class: 'wk-range-line' });
   // `shownFrom` (the Saturday of the shown week) is also what the detail lists are asked for
   const body = el('div', { class: 'wk-body' });
   const mk = (label, ic, fn) => { const b = el('button', { type: 'button', class: 'btn ghost', 'aria-label': label }, ic ? icon(ic, 16) : null, label); b.addEventListener('click', fn); return b; };
-  let shownFrom = null;
+  let shownFrom = null, curFrom = null;                         // curFrom = Saturday of the CURRENT week (known after the first load)
   const prev = mk('هفتهٔ قبل', 'right', () => { anchor = addDays(shownFrom, -7); load(); });
   const next = mk('هفتهٔ بعد', 'left', () => { anchor = addDays(shownFrom, 7); load(); });
   const cur = mk('هفتهٔ جاری', null, () => { anchor = null; load(); });
-  const card = el('div', { class: 'card' }, el('div', { class: 'wk-head' }, el('h2', { class: 'card-title' }, 'عملکرد هفته'), el('div', { class: 'wk-nav' }, prev, range, next, cur)), body);
+  const weekSel = el('select', { class: 'wk-sel', 'aria-label': 'انتخاب هفته' });
+  weekSel.addEventListener('change', () => { anchor = weekSel.value || null; load(); });
+  const jump = el('input', { type: 'text', class: 'ltr wk-jump', readonly: true, placeholder: 'رفتن به تاریخ…', 'aria-label': 'رفتن به هفتهٔ یک تاریخ' });
+  attachDatePicker(jump);
+  jump.addEventListener('change', () => { const p = parseDateInput(jump.value); if (p.ok && p.iso) { anchor = p.iso; load(); } });
+  // the last 26 weeks as a list: "1405/09/14 تا 1405/09/20"
+  function fillWeeks() {
+    if (!curFrom || weekSel.options.length) return;
+    for (let i = 0; i < 26; i++) { const s = addDays(curFrom, -7 * i); weekSel.append(el('option', { value: i === 0 ? '' : s }, `${i === 0 ? 'هفتهٔ جاری: ' : ''}${formatDate(s)} تا ${formatDate(addDays(s, 6))}`)); }
+  }
+  const card = el('div', { class: 'card' }, el('div', { class: 'wk-head' }, el('h2', { class: 'card-title' }, 'عملکرد هفته'), el('div', { class: 'wk-nav' }, prev, next, cur, weekSel, jump)), range, body);
 
   // Every number is a button: clicking it lists the rows that make up that number.
   const num = (label, n, cls, detail) => {
@@ -30,7 +45,12 @@ function weeklyReportCard() {
   };
   function draw(r) {
     shownFrom = r.from;
-    range.textContent = `${formatDate(r.from)} تا ${formatDate(r.to)}`;
+    if (!anchor) curFrom = r.from;
+    fillWeeks();
+    weekSel.value = shownFrom === curFrom ? '' : shownFrom;
+    if (weekSel.value !== (shownFrom === curFrom ? '' : shownFrom)) weekSel.append(el('option', { value: shownFrom, selected: true }, `${formatDate(r.from)} تا ${formatDate(r.to)}`));
+    // start and end of the shown week, with weekday names
+    range.textContent = `از ${weekdayName(r.from)} ${formatDate(r.from)} تا ${weekdayName(r.to)} ${formatDate(r.to)}`;
     const wonTotal = (r.won || []).reduce((s, x) => s + x.n, 0);
     const m = r.meetings || {};
     const names = r.new_accounts || [];
@@ -60,13 +80,13 @@ export async function renderDashboard(view) {
   const stats = el('div', { class: 'stats' });
   const lists = await loadLists().catch((e) => { toastError(e); return { statuses: [], types: [], users: [] }; });
   // Today's list = today's tasks that are still TO DO. A task that is marked done (or changed in bulk) disappears from it.
-  const t = dataTable({
+  const t = dataTable({ onRefresh: () => load(), 
     id: 'tasks-today', title: 'کارهای امروز', defaultSort: { key: 'time', dir: 'asc' }, emptyText: 'برای امروز کاری برای انجام نیست.', rowClass: taskRowClass(),
     columns: taskColumns({ statuses: lists.statuses, lists, omit: ['date'], onChanged: load, onSaved: load }),
     onBulk: async (rows, patch) => { await api.bulkUpdateTasks(rows.map((r) => r.id), patch); load(); },
   });
   // Future tasks that have the alarm bell on (all users), with a "today" quick filter.
-  const rem = dataTable({
+  const rem = dataTable({ onRefresh: () => load(), 
     id: 'reminders-upcoming', title: 'آلارم‌های آینده', defaultSort: { key: 'date', dir: 'asc' }, emptyText: 'آلارم آینده‌ای تنظیم نشده است.', rowClass: taskRowClass(),
     chips: [{ key: 'today', label: 'امروز', cls: 'lg-today', test: (r) => r.due_date === todayDay() }],
     columns: taskColumns({ statuses: lists.statuses, lists, omit: ['person', 'mobile', 'district', 'type'], onChanged: load, onSaved: load }),
@@ -79,7 +99,10 @@ export async function renderDashboard(view) {
     el('div', { class: 'card flush' }, el('h2', { class: 'card-title' }, 'کارهای امروز (برای انجام)'), t.root));
   function drawStats(d) {
     const x = d || {};
-    stats.replaceChildren(stat('tasks', 's-blue', x.todo_count, 'کارهای برای انجام'), stat('check', 's-green', x.won_count, 'پیروزی‌ها'), stat('calendar', 's-amber', x.meetings_week, 'جلسات هفتهٔ جاری'));
+    stats.replaceChildren(
+      stat('tasks', 's-blue', x.todo_count, 'کارهای برای انجام', () => openTodoList()),
+      stat('check', 's-green', x.won_count, 'پیروزی‌ها', () => openWonList()),
+      stat('calendar', 's-amber', x.meetings_week, 'جلسات هفتهٔ جاری', () => openWeeklyDetail({ day: null, kind: 'meetings', title: 'جلسات هفتهٔ جاری' })));
   }
   async function loadStats() { try { drawStats(await api.dashboard()); } catch (e) { toastError(e); } }
   async function load() {

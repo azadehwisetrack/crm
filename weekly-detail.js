@@ -32,6 +32,6 @@ export async function openWeeklyDetail({ day, kind, product = null, status = nul
           b.addEventListener('click', async () => { try { const t = await api.task(r.task_id); if (t) openTaskDialog({ task: t, onSaved: () => window.dispatchEvent(new HashChangeEvent('hashchange')) }); } catch (e) { toastError(e); } });
           return b;
         } }];
-  const t = dataTable({ id: 'wk-detail-' + kind, title, columns: cols, rows, emptyText: 'موردی نیست.', exportName: 'weekly-' + kind });
+  const t = dataTable({ onRefresh: async () => { t.setRows(await api.weeklyDetail(day, kind, product, status)); },  id: 'wk-detail-' + kind, title, columns: cols, rows, emptyText: 'موردی نیست.', exportName: 'weekly-' + kind });
   host.replaceChildren(el('p', { class: 'muted' }, `${rows.length} مورد`), t.root);
 }

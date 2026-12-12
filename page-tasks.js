@@ -10,7 +10,7 @@ import { openImportDialog } from './import-dialog.js';
 export async function renderTasks(view) {
   const add = el('button', { type: 'button', class: 'btn primary' }, icon('plus', 17), el('span', { class: 'btn-label' }, 'کار جدید'));
   const lists = await loadLists().catch((e) => { toastError(e); return { statuses: [], types: [], users: [] }; });
-  const t = dataTable({
+  const t = dataTable({ onRefresh: () => load(), 
     id: 'tasks', title: 'کارها', defaultSort: { key: 'date', dir: 'desc' }, emptyText: 'هنوز کاری ثبت نشده است.', actions: [add],
     onImport: () => openImportDialog('tasks', { onDone: load }), rowClass: taskRowClass(), chips: taskChips(),
     columns: taskColumns({ statuses: lists.statuses, lists, onSaved: load }),

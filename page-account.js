@@ -46,7 +46,7 @@ export async function renderAccount(view, { params }) {
     if (state.profile?.is_admin) view.append(accessCard(account));
     const addP = el('button', { type: 'button', class: 'btn primary' }, icon('plus', 17), el('span', { class: 'btn-label' }, 'شخص'));
     addP.addEventListener('click', () => openAddPersonDialog({ account, onSaved: load }));
-    const pt = dataTable({
+    const pt = dataTable({ onRefresh: () => load(), 
       id: 'account-persons', title: 'اشخاص ' + account.name, rows: persons, actions: [addP], emptyText: 'شخصی برای این اکانت ثبت نشده است.',
       columns: [
         // "اصلی": exactly one person is primary; every login user can pick a different one for himself/herself
@@ -71,7 +71,7 @@ export async function renderAccount(view, { params }) {
     view.append(el('div', { class: 'card flush' }, el('h2', { class: 'card-title' }, 'اشخاص'), pt.root));
 
     const stageOf = (p) => opps.find((o) => o.product_id === p.id)?.stage || '';
-    const prt = dataTable({
+    const prt = dataTable({ onRefresh: () => load(), 
       id: 'account-products', title: 'محصولات ' + account.name, rows: products, emptyText: 'هنوز محصولی تعریف نشده است (تنظیمات ← محصولات).',
       columns: [
         { key: 'product', title: 'محصول', width: 220, value: (p) => p.name },
@@ -96,7 +96,7 @@ export async function renderAccount(view, { params }) {
 
     const addT = el('button', { type: 'button', class: 'btn primary' }, icon('plus', 17), el('span', { class: 'btn-label' }, 'کار جدید'));
     addT.addEventListener('click', () => openTaskDialog({ account, onSaved: load }));
-    const tt = dataTable({
+    const tt = dataTable({ onRefresh: async () => { tt.setRows(await api.accountTasks(id)); }, 
       id: 'account-tasks', title: 'کارهای ' + account.name, rows: tasks, actions: [addT], emptyText: 'کاری برای این اکانت ثبت نشده است.', defaultSort: { key: 'date', dir: 'desc' }, rowClass: taskRowClass(),
       columns: taskColumns({ statuses: lists.statuses, lists, omit: ['account', 'district'], onSaved: load }),
       onBulk: (rows, patch) => api.bulkUpdateTasks(rows.map((r) => r.id), patch),

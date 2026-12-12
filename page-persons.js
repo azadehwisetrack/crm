@@ -13,7 +13,7 @@ import { state } from './auth.js';
 export async function renderPersons(view) {
   const add = el('button', { type: 'button', class: 'btn primary' }, icon('plus', 17), el('span', { class: 'btn-label' }, 'شخص جدید'));
   const accountsOf = (p) => (p.account_contacts || []).filter((l) => l.status === 'active' && l.accounts).map((l) => l.accounts);
-  const t = dataTable({
+  const t = dataTable({ onRefresh: () => load(), 
     id: 'persons', title: 'اشخاص', defaultSort: { key: 'last', dir: 'asc' }, emptyText: 'هنوز شخصی تعریف نشده است.', actions: [add],
     onImport: () => openImportDialog('persons', { onDone: load }),
     onBulk: (rows, patch) => api.bulkUpdatePersons(rows.map((r) => r.id), patch),

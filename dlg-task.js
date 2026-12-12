@@ -19,6 +19,7 @@ const personLabel = (p) => [[p.first_name, p.last_name].filter(Boolean).join(' '
 export async function openTaskDialog({ task = null, copyFrom = null, account = null, onSaved }) {
   const [lists, accounts] = await Promise.all([loadLists(), getAccounts()]);
   const edit = !!task;
+  const isCopy = !edit && !!copyFrom;                 // a copy gets the CURRENT date and time (and starts without an alarm)
   const src = task || copyFrom;                       // where the initial field values come from
   const accountId0 = src?.account_id ?? account?.id ?? null;
   const picker = accountPicker(accounts, accountId0);
@@ -36,8 +37,8 @@ export async function openTaskDialog({ task = null, copyFrom = null, account = n
   if (accountId0) await loadPersons(accountId0, src?.person_id ?? null);
 
   const desc = el('textarea', { rows: 3 }); desc.value = src?.description || '';
-  const date = dateField('تاریخ', { iso: src?.due_date ?? todayTehran(), required: true });
-  const time = timeField('ساعت', src ? String(src.due_time).slice(0, 5) : formatTime(new Date()));
+  const date = dateField('تاریخ', { iso: isCopy ? todayTehran() : (src?.due_date ?? todayTehran()), required: true });
+  const time = timeField('ساعت', src && !isCopy ? String(src.due_time).slice(0, 5) : formatTime(new Date()));
   const typeSel = selectEl([{ value: '', label: '—' }, ...lists.types.map((x) => ({ value: x.id, label: x.name }))], src ? (src.type_id ?? '') : (lists.types[0]?.id ?? ''));
   // a NEW task is assigned to the logged-in user by default (the task user linked to his/her login); edits and copies keep the original user
   const userSel = selectEl([{ value: '', label: '—' }, ...lists.users.map((x) => ({ value: x.id, label: x.name }))], src ? (src.user_id ?? '') : (state.profile?.task_user_id ?? ''));
@@ -46,7 +47,7 @@ export async function openTaskDialog({ task = null, copyFrom = null, account = n
   const statusSel = selectEl([{ value: '', label: '—' }, ...lists.statuses.map((x) => ({ value: x.id, label: x.name }))], task ? (task.status_id ?? '') : (todo?.id ?? ''));
 
   // Alarm bell: remind the responsible user at the date and time above.
-  let reminder = !!src?.reminder;
+  let reminder = isCopy ? false : !!src?.reminder;
   const bell = el('button', { type: 'button', class: 'bell-toggle', 'aria-pressed': String(reminder) }, icon('bell', 18), el('span', {}, ''));
   const drawBell = () => { drawGcal(); bell.classList.toggle('on', reminder); bell.setAttribute('aria-pressed', String(reminder)); bell.lastChild.textContent = reminder ? 'یادآوری روشن است' : 'یادآوری خاموش است'; };
   // Why the bell cannot be switched on right now ('' = it can): done/cancelled status, or a date/time in the past.

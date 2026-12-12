@@ -11,7 +11,7 @@ export async function renderTagsSettings(host) {
   const colorSel = (cur) => el('select', { 'aria-label': 'رنگ' }, TAG_COLORS.map(([v, l]) => el('option', { value: v, selected: v === cur }, l)));
   let rows = [];
 
-  const t = dataTable({
+  const t = dataTable({ onRefresh: () => draw(), 
     id: 'settings-tags', title: 'تگ‌ها', defaultSort: { key: 'name', dir: 'asc' }, exportName: 'tags',
     columns: [
       { key: 'name', title: 'نام تگ', width: 280, value: (r) => r.name, render: (r) => { const i = el('input', { type: 'text', value: r.name, 'aria-label': 'نام تگ' }); r._input = i; return i; } },

@@ -114,7 +114,9 @@ export const api = {
   // Primary person of an account, as the current user sees it (own choice, else the default = first defined person)
   accountPrimary: (accountId) => q(sb.from('v_account_primary').select('contact_id').eq('account_id', accountId).maybeSingle()),
   // Sales status of every account for every product (account_id, product_id, stage) - one request set, cached
-  allOpps: () => cached('allOpps', () => pagedAll('opportunities', 'account_id,product_id,stage', ['account_id', 'product_id', 'id'])),
+  allOpps: () => cached('allOpps', () => pagedAll('opportunities', 'account_id,product_id,stage,closed_at', ['account_id', 'product_id', 'id'])),
+  // all tasks whose status kind is todo / done / cancelled (paged, newest data, not cached)
+  tasksByKind: (kind) => pagedAll('v_tasks', '*', ['due_date', 'due_time', 'id'], (x) => x.eq('status_kind', kind)),
   accountPrimaries: () => cached('primaries', () => pagedAll('v_account_primary', 'account_id,contact_id,person_name,job_title,mobile', ['account_id'])),
   setPrimaryPerson: (accountId, contactId) => w(sb.from('account_primary_choice').upsert({ account_id: accountId, contact_id: contactId }, { onConflict: 'account_id,user_id' })),
   createPerson: (row) => w(sb.from('contacts').insert(row).select('id').single()),

@@ -61,7 +61,7 @@ export async function renderLogins(host) {
     });
   }
 
-  const t = dataTable({
+  const t = dataTable({ onRefresh: async () => { const fresh = await api.adminListUsers(); t.setRows(fresh.map((u) => ({ ...u, task_user_name: nameOf(u.task_user_id) }))); },
     id: 'settings-logins', title: 'حساب‌های ورود', defaultSort: { key: 'name', dir: 'asc' },
     columns: [
       { key: 'email', title: 'ایمیل (نام ورود)', width: 240, value: (r) => r.email, render: (r) => el('span', { class: 'ltr' }, r.email || '—') },

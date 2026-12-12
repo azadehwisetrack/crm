@@ -34,7 +34,7 @@ export async function renderAccounts(view) {
     },
   }));
   // Cells are edited in place (click a cell); the arrow button on each row opens the account page.
-  const t = dataTable({
+  const t = dataTable({ onRefresh: () => load(), 
     id: 'accounts', title: 'اکانت‌ها', defaultSort: { key: 'name', dir: 'asc' }, emptyText: 'هنوز اکانتی تعریف نشده است.', actions: [add, prodImp],
     onImport: () => openImportDialog('accounts', { onDone: load }),
     onBulk: (rows, patch) => api.bulkUpdateAccounts(rows.map((r) => r.id), patch),

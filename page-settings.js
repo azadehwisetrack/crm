@@ -29,7 +29,7 @@ async function listEditor(host, cfg) {
   const err = el('div', { class: 'form-error error', role: 'alert' });
   const guard = async (btn, okMsg, fn) => { err.textContent = ''; btn.disabled = true; try { await fn(); if (okMsg) toast(okMsg, 'ok'); } catch (e) { console.error(e); err.textContent = e.userMessage || friendlyError(e); } finally { btn.disabled = false; } };
   let rows = [];
-  const t = dataTable({
+  const t = dataTable({ onRefresh: () => draw(), 
     id: 'settings-' + cfg.key, title: cfg.title, defaultSort: cfg.table === 'task_types' || cfg.table === 'task_statuses' ? null : { key: 'name', dir: 'asc' },
     onImport: () => openImportDialog(cfg.key, { onDone: draw }),
     columns: [

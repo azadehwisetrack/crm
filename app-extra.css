@@ -156,3 +156,13 @@ button.wk-num:hover, button.wk-num:focus-visible { background: var(--accent-soft
 .tag-add { all: unset; display: inline-grid; place-items: center; width: 1.4rem; height: 1.4rem; border-radius: 50%; cursor: pointer; color: var(--muted); }
 .tag-add:hover, .tag-add:focus-visible { background: var(--hover); color: var(--accent); }
 .tag-list { max-height: 260px; }
+
+/* ---- table refresh icon */
+@keyframes crm-spin { to { transform: rotate(360deg); } }
+.spinning .icon { animation: crm-spin .8s linear infinite; }
+
+/* ---- dashboard: clickable cards, week navigation */
+.stat.clickable { cursor: pointer; } .stat.clickable:hover, .stat.clickable:focus-visible { box-shadow: 0 0 0 2px var(--accent); outline: none; }
+.dt-tools .icon-only .btn-label { display: none; }
+.wk-range-line { font-weight: 700; margin: 0 0 .75rem; }
+.wk-sel { width: auto; max-width: 260px; } .wk-jump { width: 150px; cursor: pointer; }
