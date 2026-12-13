@@ -14,7 +14,10 @@ import { openTaskDialog } from './dlg-task.js';
 import { deleteAccount } from './delete-dialogs.js';
 import { state } from './auth.js';
 import { accessCard } from './account-access.js';
-import { tagsView, openAccountTagsDialog } from './tags-ui.js';
+import { quickTagBar } from './tags-ui.js';
+import { inlineEdit } from './inline-field.js';
+import { starsEl } from './stars.js';
+import { resetAccounts } from './lists.js';
 
 const ibtn = (name, label, fn, cls = 'icon-btn') => { const b = el('button', { type: 'button', class: cls, title: label, 'aria-label': label }, icon(name, 16)); b.addEventListener('click', fn); return b; };
 
@@ -24,23 +27,35 @@ export async function renderAccount(view, { params }) {
   async function load() {
     if (!d) view.append(el('div', { class: 'card muted' }, 'در حال بارگذاری…'));
     try {
-      const [account, persons, products, opps, tasks, lists, prim, allTags, tagIds] = await Promise.all([api.account(id), api.accountPersons(id), api.activeProducts(), api.accountOpps(id), api.accountTasks(id), loadLists(), api.accountPrimary(id), api.tags(), api.accountTagIds(id)]);
-      d = { account, persons, products, opps, tasks, lists, primaryId: prim?.contact_id ?? null, allTags, tagIds };
+      const [account, persons, products, opps, tasks, lists, prim, allTags, tagIds, topTags] = await Promise.all([api.account(id), api.accountPersons(id), api.activeProducts(), api.accountOpps(id), api.accountTasks(id), loadLists(), api.accountPrimary(id), api.tags(), api.accountTagIds(id), api.myTopTags(5)]);
+      d = { account, persons, products, opps, tasks, lists, primaryId: prim?.contact_id ?? null, allTags, tagIds, topTags };
     } catch (e) { if (!d) { clear(view); view.append(el('div', { class: 'card error' }, 'بارگذاری اکانت ناموفق بود.')); } toastError(e); return; }
     build();
   }
 
   function build() {
     clear(view);
-    const { account, persons, products, opps, tasks, lists, primaryId, allTags, tagIds } = d;
+    const { account, persons, products, opps, tasks, lists, primaryId, allTags, tagIds, topTags } = d;
     if (!account) { view.append(el('div', { class: 'card' }, 'اکانت پیدا نشد. ', el('a', { href: '#/accounts' }, 'بازگشت به اکانت‌ها'))); return; }
-    const info = [['تلفن', account.landline ? phoneCell(account.landline) : null], ['شهر', account.city], ['منطقه', account.district], ['آدرس', account.address], ['حوزه فعالیت', account.activity_fields?.name],
-      ['تگ‌ها', tagsView(allTags.filter((t) => tagIds.includes(t.id)), () => openAccountTagsDialog({ account, current: tagIds, onSaved: () => load() }))]];
+    // Click a value to edit it right here (the "ویرایش" button still opens the whole form).
+    const upd = async (patch) => { try { await api.updateAccount(account.id, patch); } catch (e) { if (e.code === '23505') e.userMessage = 'اکانت فعالی با این عنوان وجود دارد.'; throw e; } Object.assign(account, patch); };
+    const field = (key, opts = {}) => inlineEdit({ get: () => account[key] || '', render: opts.render || ((v) => v), type: opts.type || 'text', num: opts.num, required: opts.required, save: (v) => upd({ [key]: v || null }) });
+    const fieldOpts = [{ value: '', label: '— انتخاب نشده —' }, ...(lists.fields || []).map((f) => ({ value: f.id, label: f.name }))];
+    const fieldSel = inlineEdit({
+      get: () => account.field_id ?? '', type: 'select', options: fieldOpts,
+      render: () => account.activity_fields?.name || '',
+      save: async (v) => { const idv = v ? Number(v) : null; await upd({ field_id: idv }); account.activity_fields = idv ? { name: (lists.fields || []).find((f) => f.id === idv)?.name } : null; },
+    });
+    const info = [['تلفن', field('landline', { num: true, render: (v) => (v ? phoneCell(v) : '') })], ['شهر', field('city')], ['منطقه', field('district')],
+      ['آدرس', field('address', { type: 'textarea' })], ['حوزه فعالیت', fieldSel],
+      ['تگ‌ها', quickTagBar({ account, tags: allTags, current: tagIds, top: topTags || [], onChange: (ids) => { d.tagIds = ids; } })]];
     const editBtn = el('button', { type: 'button', class: 'btn' }, icon('edit', 16), 'ویرایش');
     editBtn.addEventListener('click', () => openAccountDialog({ account, onSaved: load }));
     const delBtn = state.profile?.is_admin ? el('button', { type: 'button', class: 'btn ghost danger' }, icon('trash', 16), 'حذف اکانت') : null;
     if (delBtn) delBtn.addEventListener('click', () => deleteAccount(account, () => { location.hash = '#/accounts'; }));
-    view.append(el('div', { class: 'page-head' }, el('h1', {}, account.name), el('div', { class: 'actions' }, editBtn, delBtn)),
+    const title = el('h1', { class: 'acc-title' }, inlineEdit({ get: () => account.name, render: (v) => v, required: true, hint: 'برای ویرایش نام کلیک کنید', save: async (v) => { await upd({ name: v }); resetAccounts(); } }));
+    const stars = starsEl(account.importance, async (n) => { await api.updateAccount(account.id, { importance: n }); account.importance = n; });
+    view.append(el('div', { class: 'page-head' }, el('div', { class: 'acc-head' }, title, stars), el('div', { class: 'actions' }, editBtn, delBtn)),
       el('div', { class: 'card' }, el('dl', { class: 'info' }, info.map(([k, v]) => [el('dt', {}, k), el('dd', {}, v || '—')]))));
 
     if (state.profile?.is_admin) view.append(accessCard(account));

@@ -81,7 +81,7 @@ export const api = {
   },
 
   // ---- accounts
-  accounts: () => cached('accounts', () => pagedAll('accounts', 'id,code,name,landline,city,district,address,field_id,status,activity_fields(name)', ['name', 'id'])),
+  accounts: () => cached('accounts', () => pagedAll('accounts', 'id,code,name,landline,city,district,address,field_id,status,importance,activity_fields(name)', ['name', 'id'])),
   accountNames: () => cached('accountNames', () => pagedAll('accounts', 'id,name', ['name', 'id'], (x) => x.eq('status', 'active'))),
   account: (id) => q(sb.from('accounts').select('*,activity_fields(name)').eq('id', id).maybeSingle()),
   createAccount: (row) => w(sb.from('accounts').insert(row).select().single()),
@@ -98,6 +98,8 @@ export const api = {
   // Active accounts a person belongs to: [{ id, name }]
   personLinks: async (personId) => (await q(sb.from('account_contacts').select('accounts(id,name)').eq('contact_id', personId).eq('status', 'active'))).map((r) => r.accounts).filter(Boolean),
   // ---- tags (settings: create / rename / delete; accounts: attach)
+  // ids of the tags this user attaches most often (fills up with the most used tags overall)
+  myTopTags: async (n = 5) => (await q(sb.rpc('rpc_my_top_tags', { p_limit: n }))).map((r) => r.tag_id),
   tags: () => cached('tags', () => q(sb.from('tags').select('*').order('name'))),
   accountTags: () => cached('accountTags', () => pagedAll('account_tags', 'account_id,tag_id', ['account_id', 'tag_id'])),
   accountTagIds: async (accountId) => (await q(sb.from('account_tags').select('tag_id').eq('account_id', accountId))).map((r) => r.tag_id),

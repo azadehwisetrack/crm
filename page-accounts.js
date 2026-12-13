@@ -12,6 +12,7 @@ import { state } from './auth.js';
 import { openGrantDialog } from './account-access.js';
 import { tagsView, openAccountTagsDialog, openBulkTagsDialog } from './tags-ui.js';
 import { lastTaskColumns, withLastTask } from './last-task-cols.js';
+import { starsEl, starsText } from './stars.js';
 import { STAGE_LABELS, STAGE_CHOICES } from './i18n.js';
 
 export async function renderAccounts(view) {
@@ -41,6 +42,9 @@ export async function renderAccounts(view) {
     bulkActions: [{ label: 'تگ‌گذاری گروهی…', icon: 'tag', run: (rows) => openBulkTagsDialog(rows, load) },
       ...(state.profile?.is_admin ? [{ label: 'سپردن به کاربر…', icon: 'users', run: (rows) => openGrantDialog(rows) }] : [])],
     columns: [
+      { key: 'importance', title: 'ستاره', width: 130, value: (a) => a.importance || 0, text: (a) => starsText(a.importance || 0), filterSort: 'desc',
+        render: (a, ctx) => starsEl(a.importance, async (n) => { await api.updateAccount(a.id, { importance: n }); ctx.update({ importance: n }); }),
+        bulk: { type: 'select', options: [0, 1, 2, 3, 4, 5].map((n) => ({ value: n, label: starsText(n) })), apply: (v) => ({ db: { importance: Number(v) }, local: { importance: Number(v) } }) } },
       { key: 'name', title: 'عنوان', width: 240, value: (a) => a.name, render: (a) => el('a', { href: '#/account/' + a.id }, a.name), edit: accountEdit('name', { required: true }) },
       { key: 'phone', title: 'تلفن', width: 140, value: (a) => a.landline, render: (a) => (a.landline ? phoneCell(a.landline) : '—'), edit: accountEdit('landline', { num: true }), bulk: textBulk('landline') },
       { key: 'city', title: 'شهر', width: 120, value: (a) => a.city, edit: accountEdit('city'), bulk: textBulk('city') },
