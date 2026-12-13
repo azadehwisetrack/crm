@@ -17,7 +17,6 @@ import { STAGE_LABELS, STAGE_CHOICES } from './i18n.js';
 
 export async function renderAccounts(view) {
   const add = el('button', { type: 'button', class: 'btn primary' }, icon('plus', 17), el('span', { class: 'btn-label' }, 'اکانت جدید'));
-  const prodImp = el('button', { type: 'button', class: 'btn ghost', title: 'ورود وضعیت محصولات از اکسل' }, icon('upload', 17), el('span', { class: 'btn-label' }, 'وضعیت محصولات (اکسل)'));
   const lists = await loadLists().catch((e) => { toastError(e); return { fields: [] }; });
   const products = await api.activeProducts().catch(() => []);
   const stageLabel = (s) => STAGE_LABELS[s] || '';
@@ -36,7 +35,7 @@ export async function renderAccounts(view) {
   }));
   // Cells are edited in place (click a cell); the arrow button on each row opens the account page.
   const t = dataTable({ onRefresh: () => load(), 
-    id: 'accounts', title: 'اکانت‌ها', defaultSort: { key: 'name', dir: 'asc' }, emptyText: 'هنوز اکانتی تعریف نشده است.', actions: [add, prodImp],
+    id: 'accounts', title: 'اکانت‌ها', defaultSort: { key: 'name', dir: 'asc' }, emptyText: 'هنوز اکانتی تعریف نشده است.', actions: [add], importItems: [{ label: 'ورود وضعیت محصولات (اکسل)', run: () => openImportDialog('productstatus', { onDone: () => {} }) }],
     onImport: () => openImportDialog('accounts', { onDone: load }),
     onBulk: (rows, patch) => api.bulkUpdateAccounts(rows.map((r) => r.id), patch),
     bulkActions: [{ label: 'تگ‌گذاری گروهی…', icon: 'tag', run: (rows) => openBulkTagsDialog(rows, load) },
@@ -71,7 +70,6 @@ export async function renderAccounts(view) {
   });
   view.append(el('div', { class: 'page-head' }, el('h1', {}, 'اکانت‌ها')), el('div', { class: 'card flush' }, t.root));
   add.addEventListener('click', () => openAccountDialog({ onSaved: (a) => { location.hash = '#/account/' + a.id; } }));
-  prodImp.addEventListener('click', () => openImportDialog('productstatus', { onDone: () => {} }));
   async function load() {
     try {
       const [accs, prims, opps, tags, links, lasts] = await Promise.all([api.accounts(), api.accountPrimaries(), api.allOpps(), api.tags(), api.accountTags(), api.accountLastTasks()]);

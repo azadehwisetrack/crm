@@ -189,3 +189,7 @@ button.wk-num:hover, button.wk-num:focus-visible { background: var(--accent-soft
 .tag-chip.off:hover { opacity: 1; border-style: solid; }
 .tag-chip.on { opacity: 1; border: 1px solid transparent; font-weight: 700; cursor: pointer; }
 .tag-plus { display: inline-grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 50%; padding: 0; cursor: pointer; }
+
+/* ---- slim table toolbar: icon buttons (refresh, import/export menu, settings) next to the "new ..." button */
+.dt-tools { display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; }
+.dt-tools .icon-only { padding: .42rem .5rem; min-width: 2.3rem; justify-content: center; }

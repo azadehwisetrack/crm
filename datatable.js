@@ -23,7 +23,7 @@ const COLL = new Intl.Collator('fa');
 const COLL_NUM = new Intl.Collator('fa', { numeric: true });
 const cmpText = (a, b) => (a === '' ? 1 : b === '' ? -1 : COLL_NUM.compare(String(a), String(b)));
 
-export function dataTable({ id, title = '', columns, rows = [], actions = [], onImport = null, onRefresh = null, onBulk = null, bulkActions = [], onRowClick = null, rowClass = null, chips = [], emptyText = 'موردی وجود ندارد.', defaultSort = null, exportName = null }) {
+export function dataTable({ id, title = '', columns, rows = [], actions = [], onImport = null, importItems = [], onRefresh = null, onBulk = null, bulkActions = [], onRowClick = null, rowClass = null, chips = [], emptyText = 'موردی وجود ندارد.', defaultSort = null, exportName = null }) {
   let data = rows, page = 0;
   const prefKey = 'table:' + id;
   const P = () => getPref(prefKey, {}) || {};
@@ -558,6 +558,34 @@ export function dataTable({ id, title = '', columns, rows = [], actions = [], on
   const tbtn = (name, label, fn, cls = 'btn ghost') => { const b = el('button', { type: 'button', class: cls, title: label, 'aria-label': label }, icon(name, 17), el('span', { class: 'btn-label' }, label)); b.addEventListener('click', fn); return b; };
   const refreshBtn = onRefresh ? tbtn('refresh', 'بروزرسانی اطلاعات جدول', doRefresh) : null;
   if (refreshBtn) refreshBtn.classList.add('icon-only');
+
+  // Import / export: ONE icon; its menu lists every import and export option.
+  let ioPop = null, ioOff = null;
+  function closeIo() { if (!ioPop) return; ioPop.remove(); ioPop = null; document.removeEventListener('mousedown', ioOff, true); }
+  function openIo(btn) {
+    if (ioPop) { closeIo(); return; }
+    const items = [];
+    if (onImport) items.push({ ic: 'upload', label: 'ورود از اکسل', run: onImport });
+    for (const it of importItems) items.push({ ic: it.icon || 'upload', label: it.label, run: it.run });
+    items.push({ ic: 'download', label: 'خروجی اکسل', run: exportXlsx });
+    ioPop = el('div', { class: 'pop-menu', role: 'menu' }, ...items.map((it) => {
+      const b = el('button', { type: 'button', class: 'pop-item', role: 'menuitem' }, icon(it.ic, 18), el('span', {}, it.label));
+      b.addEventListener('click', () => { closeIo(); it.run(); });
+      return b;
+    }));
+    ioPop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeIo(); btn.focus(); } });
+    (btn.closest('dialog') || document.body).append(ioPop);
+    const r = btn.getBoundingClientRect(), w = ioPop.offsetWidth || 190, h = ioPop.offsetHeight || 120;
+    ioPop.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px';
+    ioPop.style.top = (r.bottom + 4 + h > innerHeight - 8 && r.top - h - 4 > 8 ? r.top - h - 4 : r.bottom + 4) + 'px';
+    ioOff = (e) => { if (ioPop && !ioPop.contains(e.target) && !btn.contains(e.target)) closeIo(); };
+    document.addEventListener('mousedown', ioOff, true);
+    ioPop.firstChild && ioPop.firstChild.focus();
+  }
+  const ioBtn = tbtn('updown', 'ورود و خروج اطلاعات (اکسل)', () => openIo(ioBtn));
+  ioBtn.classList.add('icon-only'); ioBtn.setAttribute('aria-haspopup', 'menu');
+  const gearBtn = tbtn('gear', 'تنظیمات جدول', openGear);
+  gearBtn.classList.add('icon-only');
   const search = el('input', { type: 'search', placeholder: 'جستجو در جدول…', 'aria-label': 'جستجو در جدول' });
   search.value = quick;
   let searchTimer = null;
@@ -567,7 +595,7 @@ export function dataTable({ id, title = '', columns, rows = [], actions = [], on
   clearBtn.addEventListener('click', clearAllFilters);
   const toolbar = el('div', { class: 'dt-toolbar' },
     el('div', { class: 'dt-search' }, icon('search', 16), search), countEl, clearBtn,
-    el('div', { class: 'dt-tools' }, ...actions, onRefresh ? refreshBtn : null, onImport ? tbtn('upload', 'ورود از اکسل', onImport) : null, tbtn('download', 'خروجی اکسل', exportXlsx), tbtn('gear', 'تنظیمات جدول', openGear)));
+    el('div', { class: 'dt-tools' }, ...actions, refreshBtn, ioBtn, gearBtn)));
   const root = el('div', { class: 'dt-root' }, chipBar, toolbar, selBar, el('div', { class: 'table-wrap' }, table), foot);
   drawHead(); drawBody();
   return { root, setRows(r) { data = r; dirty(); drawBody(); }, refresh() { dirty(); drawHead(); drawBody(); }, getRows: processed };
