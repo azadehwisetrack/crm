@@ -166,3 +166,30 @@ button.wk-num:hover, button.wk-num:focus-visible { background: var(--accent-soft
 .dt-tools .icon-only .btn-label { display: none; }
 .wk-range-line { font-weight: 700; margin: 0 0 .75rem; }
 .wk-sel { width: auto; max-width: 260px; } .wk-jump { width: 150px; cursor: pointer; }
+
+/* ---- stars (account importance) */
+.stars { display: inline-flex; gap: 1px; direction: ltr; }
+.star { all: unset; cursor: pointer; font-size: 1.25rem; line-height: 1; padding: 0 1px; color: var(--border); transition: transform .1s; }
+.star.on { color: #e8a317; }
+.star:hover, .star:focus-visible { transform: scale(1.18); color: #f2b53a; outline: none; }
+.star:disabled { cursor: default; }
+.acc-head { display: flex; align-items: center; gap: .9rem; flex-wrap: wrap; }
+.acc-title { margin: 0; }
+.acc-title .if-field { padding: .05rem .35rem; border-radius: 8px; }
+
+/* ---- click-to-edit values on the account page */
+.if-field { display: inline-block; min-width: 3rem; cursor: text; border-radius: 6px; }
+.if-field:hover, .if-field:focus-visible { background: var(--hover); box-shadow: 0 0 0 1px var(--border); outline: none; }
+.if-field.editing { display: block; background: transparent; box-shadow: none; cursor: auto; }
+.if-field.editing input, .if-field.editing select, .if-field.editing textarea { width: 100%; }
+
+/* ---- quick tags: 5 switches + "+" */
+.quick-tags { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.tag-chip { font: inherit; font-size: .82rem; cursor: pointer; border-radius: 999px; padding: .12rem .75rem; border: 1px dashed var(--border); background: var(--gray-bg); color: var(--muted); opacity: .75; }
+.tag-chip.off:hover { opacity: 1; border-style: solid; }
+.tag-chip.on { opacity: 1; border: 1px solid transparent; font-weight: 700; cursor: pointer; }
+.tag-plus { display: inline-grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 50%; padding: 0; cursor: pointer; }
+
+/* ---- slim table toolbar: icon buttons (refresh, import/export menu, settings) next to the "new ..." button */
+.dt-tools { display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; }
+.dt-tools .icon-only { padding: .42rem .5rem; min-width: 2.3rem; justify-content: center; }

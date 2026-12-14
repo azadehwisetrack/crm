@@ -79,3 +79,32 @@ export async function openBulkTagsDialog(rows, onDone) {
     } catch (ex) { console.error(ex); err.textContent = ex.userMessage || friendlyError(ex); ok.disabled = false; }
   });
 }
+
+// The row used on an account page: the user's 5 most used tags as switches (grey = off, coloured = on), then "+" for the full list.
+// Tags that are on but not among the 5 are shown after the "+" (click one to switch it off).
+export function quickTagBar({ account, tags, current, top, onChange }) {
+  let cur = new Set(current);
+  const byId = new Map(tags.map((t) => [t.id, t]));
+  const wrap = el('div', { class: 'quick-tags' });
+  async function toggle(id, btn) {
+    const next = new Set(cur);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    btn.disabled = true;
+    try { await api.setAccountTags(account.id, [...next]); cur = next; draw(); if (onChange) onChange([...cur]); }
+    catch (e) { toast(e.userMessage || friendlyError(e), 'error'); btn.disabled = false; }
+  }
+  function chip(t, on) {
+    const b = el('button', { type: 'button', class: 'tag-chip ' + (on ? 'tag-badge on c-' + (t.color || 'gray') : 'off'), 'aria-pressed': String(on), title: on ? 'برداشتن این تگ' : 'افزودن این تگ' }, t.name);
+    b.addEventListener('click', () => toggle(t.id, b));
+    return b;
+  }
+  function draw() {
+    const items = top.map((id) => byId.get(id)).filter(Boolean).map((t) => chip(t, cur.has(t.id)));
+    const plus = el('button', { type: 'button', class: 'tag-plus', title: 'همهٔ تگ‌ها', 'aria-label': 'همهٔ تگ‌ها' }, icon('plus', 15));
+    plus.addEventListener('click', () => openAccountTagsDialog({ account, current: [...cur], onSaved: (ids) => { cur = new Set(ids); draw(); if (onChange) onChange(ids); } }));
+    const others = [...cur].filter((id) => !top.includes(id)).map((id) => byId.get(id)).filter(Boolean).map((t) => chip(t, true));
+    wrap.replaceChildren(...items, plus, ...others);
+  }
+  draw();
+  return wrap;
+}
