@@ -1,4 +1,4 @@
-import { el, toastError } from './ui.js';
+import { el, toast, toastError } from './ui.js';
 import { icon } from './icons.js';
 import { api } from './api.js';
 import { loadLists } from './lists.js';
@@ -10,6 +10,7 @@ import { openImportDialog } from './import-dialog.js';
 import { deleteAccount } from './delete-dialogs.js';
 import { state } from './auth.js';
 import { openGrantDialog } from './account-access.js';
+import { openMergeDialog } from './merge-accounts.js';
 import { tagsView, openAccountTagsDialog, openBulkTagsDialog } from './tags-ui.js';
 import { lastTaskColumns, withLastTask } from './last-task-cols.js';
 import { starsEl, starsText } from './stars.js';
@@ -34,12 +35,18 @@ export async function renderAccounts(view) {
     },
   }));
   // Cells are edited in place (click a cell); the arrow button on each row opens the account page.
-  const t = dataTable({ onRefresh: () => load(), 
+  const t = dataTable({ onRefresh: () => load(),
     id: 'accounts', title: 'اکانت‌ها', defaultSort: { key: 'name', dir: 'asc' }, emptyText: 'هنوز اکانتی تعریف نشده است.', actions: [add], importItems: [{ label: 'ورود وضعیت محصولات (اکسل)', run: () => openImportDialog('productstatus', { onDone: () => {} }) }],
     onImport: () => openImportDialog('accounts', { onDone: load }),
     onBulk: (rows, patch) => api.bulkUpdateAccounts(rows.map((r) => r.id), patch),
     bulkActions: [{ label: 'تگ‌گذاری گروهی…', icon: 'tag', run: (rows) => openBulkTagsDialog(rows, load) },
-      ...(state.profile?.is_admin ? [{ label: 'سپردن به کاربر…', icon: 'users', run: (rows) => openGrantDialog(rows) }] : [])],
+      ...(state.profile?.is_admin ? [
+        { label: 'سپردن به کاربر…', icon: 'users', run: (rows) => openGrantDialog(rows) },
+        // Merge: tick two or more accounts, pick the main one; persons, tasks and tags of the others move to it (admin only)
+        { label: 'ادغام اکانت‌ها…', icon: 'copy', run: (rows) => {
+          if (rows.length < 2) { toast('برای ادغام حداقل دو اکانت را تیک بزنید.', 'info', 4500); return; }
+          openMergeDialog({ accounts: rows.map((r) => ({ id: r.id, name: r.name })), onDone: () => load() });
+        } }] : [])],
     columns: [
       { key: 'importance', title: 'ستاره', width: 130, value: (a) => a.importance || 0, text: (a) => starsText(a.importance || 0), filterSort: 'desc',
         render: (a, ctx) => starsEl(a.importance, async (n) => { await api.updateAccount(a.id, { importance: n }); ctx.update({ importance: n }); }),

@@ -14,6 +14,7 @@ import { openTaskDialog } from './dlg-task.js';
 import { deleteAccount } from './delete-dialogs.js';
 import { state } from './auth.js';
 import { accessCard } from './account-access.js';
+import { openMergeDialog } from './merge-accounts.js';
 import { quickTagBar } from './tags-ui.js';
 import { inlineEdit } from './inline-field.js';
 import { starsEl } from './stars.js';
@@ -53,15 +54,18 @@ export async function renderAccount(view, { params }) {
     editBtn.addEventListener('click', () => openAccountDialog({ account, onSaved: load }));
     const delBtn = state.profile?.is_admin ? el('button', { type: 'button', class: 'btn ghost danger' }, icon('trash', 16), 'حذف اکانت') : null;
     if (delBtn) delBtn.addEventListener('click', () => deleteAccount(account, () => { location.hash = '#/accounts'; }));
+    // Merge (admin): this account + others you search for; you choose which one stays
+    const mergeBtn = state.profile?.is_admin ? el('button', { type: 'button', class: 'btn ghost', title: 'ادغام این اکانت با اکانت‌های دیگر' }, icon('copy', 16), 'ادغام…') : null;
+    if (mergeBtn) mergeBtn.addEventListener('click', () => openMergeDialog({ accounts: [{ id: account.id, name: account.name }], onDone: (mainId) => { if (mainId === account.id) load(); else location.hash = '#/account/' + mainId; } }));
     const title = el('h1', { class: 'acc-title' }, inlineEdit({ get: () => account.name, render: (v) => v, required: true, hint: 'برای ویرایش نام کلیک کنید', save: async (v) => { await upd({ name: v }); resetAccounts(); } }));
     const stars = starsEl(account.importance, async (n) => { await api.updateAccount(account.id, { importance: n }); account.importance = n; });
-    view.append(el('div', { class: 'page-head' }, el('div', { class: 'acc-head' }, title, stars), el('div', { class: 'actions' }, editBtn, delBtn)),
+    view.append(el('div', { class: 'page-head' }, el('div', { class: 'acc-head' }, title, stars), el('div', { class: 'actions' }, editBtn, mergeBtn, delBtn)),
       el('div', { class: 'card' }, el('dl', { class: 'info' }, info.map(([k, v]) => [el('dt', {}, k), el('dd', {}, v || '—')]))));
 
     if (state.profile?.is_admin) view.append(accessCard(account));
     const addP = el('button', { type: 'button', class: 'btn primary' }, icon('plus', 17), el('span', { class: 'btn-label' }, 'شخص'));
     addP.addEventListener('click', () => openAddPersonDialog({ account, onSaved: load }));
-    const pt = dataTable({ onRefresh: () => load(), 
+    const pt = dataTable({ onRefresh: () => load(),
       id: 'account-persons', title: 'اشخاص ' + account.name, rows: persons, actions: [addP], emptyText: 'شخصی برای این اکانت ثبت نشده است.',
       columns: [
         // "اصلی": exactly one person is primary; every login user can pick a different one for himself/herself
@@ -86,7 +90,7 @@ export async function renderAccount(view, { params }) {
     view.append(el('div', { class: 'card flush' }, el('h2', { class: 'card-title' }, 'اشخاص'), pt.root));
 
     const stageOf = (p) => opps.find((o) => o.product_id === p.id)?.stage || '';
-    const prt = dataTable({ onRefresh: () => load(), 
+    const prt = dataTable({ onRefresh: () => load(),
       id: 'account-products', title: 'محصولات ' + account.name, rows: products, emptyText: 'هنوز محصولی تعریف نشده است (تنظیمات ← محصولات).',
       columns: [
         { key: 'product', title: 'محصول', width: 220, value: (p) => p.name },
@@ -111,7 +115,7 @@ export async function renderAccount(view, { params }) {
 
     const addT = el('button', { type: 'button', class: 'btn primary' }, icon('plus', 17), el('span', { class: 'btn-label' }, 'کار جدید'));
     addT.addEventListener('click', () => openTaskDialog({ account, onSaved: load }));
-    const tt = dataTable({ onRefresh: async () => { tt.setRows(await api.accountTasks(id)); }, 
+    const tt = dataTable({ onRefresh: async () => { tt.setRows(await api.accountTasks(id)); },
       id: 'account-tasks', title: 'کارهای ' + account.name, rows: tasks, actions: [addT], emptyText: 'کاری برای این اکانت ثبت نشده است.', defaultSort: { key: 'date', dir: 'desc' }, rowClass: taskRowClass(),
       columns: taskColumns({ statuses: lists.statuses, lists, omit: ['account', 'district'], onSaved: load }),
       onBulk: (rows, patch) => api.bulkUpdateTasks(rows.map((r) => r.id), patch),

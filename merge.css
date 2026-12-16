@@ -1,0 +1,6 @@
+/* merge accounts dialog */
+.merge-list { display: flex; flex-direction: column; gap: .35rem; margin: .4rem 0; }
+.merge-row { display: flex; align-items: center; gap: .6rem; padding: .45rem .7rem; border: 1px solid var(--border); border-radius: 10px; margin: 0; font-weight: 400; cursor: pointer; }
+.merge-row.main { border-color: var(--ok); background: var(--ok-bg); }
+.merge-row .grow { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.merge-notes { margin: .5rem 0; padding-inline-start: 1.2rem; line-height: 1.8; }
