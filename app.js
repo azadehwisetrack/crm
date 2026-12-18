@@ -7,6 +7,7 @@ import { setActions, installShortcuts } from './shortcuts.js';
 import { getPref, setPref } from './prefs.js';
 import { createGlobalSearch } from './globalsearch.js';
 import { startReminders, stopReminders } from './reminders.js';
+import { installInfoTips } from './info-tips.js';
 import { renderLogin } from './page-login.js';
 import { renderDashboard } from './page-dashboard.js';
 import { renderAccounts } from './page-accounts.js';
@@ -128,6 +129,7 @@ async function boot() {
   initNetworkBanner();
   installInputNormalizer();
   installShortcuts();
+  installInfoTips();                    // guidance texts become a small (i) icon with the text on hover / click
   auth.onChange(render);
   window.addEventListener('hashchange', show);
   await auth.init();

@@ -16,6 +16,7 @@ const personLabel = (p) => [[p.first_name, p.last_name].filter(Boolean).join(' '
 
 // Create / edit a task, or create a new one as a copy of another (copyFrom). Date and time default to "now" and can be edited.
 // Choosing an account fills the person automatically when that account has exactly one person.
+// Layout (little scrolling): account + person on one row, date + time, type + user, status + alarm bell on one row.
 export async function openTaskDialog({ task = null, copyFrom = null, account = null, onSaved }) {
   const [lists, accounts] = await Promise.all([loadLists(), getAccounts()]);
   const edit = !!task;
@@ -80,7 +81,7 @@ export async function openTaskDialog({ task = null, copyFrom = null, account = n
     const ics = el('button', { type: 'button', class: 'btn ghost' }, 'دانلود فایل تقویم (ICS)');
     open.addEventListener('click', () => { const s = snap(); if (!s) { err.textContent = 'ابتدا تاریخ و ساعت را درست وارد کنید.'; return; } window.open(gcalUrl(s, g.email), '_blank', 'noopener'); });
     ics.addEventListener('click', () => { const s = snap(); if (!s) { err.textContent = 'ابتدا تاریخ و ساعت را درست وارد کنید.'; return; } downloadIcs(s); });
-    gcalBox.append(el('p', { class: 'muted small' }, `تقویم گوگل: ${g.email}`), el('div', { class: 'actions' }, open, ics));
+    gcalBox.append(el('p', { class: 'muted small', 'data-keep': '' }, `تقویم گوگل: ${g.email}`), el('div', { class: 'actions' }, open, ics));
   }
   drawBell();
 
@@ -89,11 +90,12 @@ export async function openTaskDialog({ task = null, copyFrom = null, account = n
   const copyBtn = edit ? el('button', { type: 'button', class: 'btn ghost', title: 'یک کار جدید با همین مشخصات بسازید' }, icon('copy', 16), 'ایجاد کپی') : null;
   const delBtn = edit ? el('button', { type: 'button', class: 'btn ghost danger', title: 'حذف این کار' }, icon('trash', 16), 'حذف') : null;
   const form = el('form', { class: 'dform', novalidate: true },
-    picker.root, field('شخص', personSel).root, field('شرح', desc).root,
+    el('div', { class: 'grid2' }, picker.root, field('شخص', personSel).root),
+    field('شرح', desc).root,
     el('div', { class: 'grid2' }, date.root, time.root),
     el('div', { class: 'grid2' }, field('نوع', typeSel).root, field('کاربر', userSel).root),
-    field('وضعیت', statusSel).root,
-    el('div', { class: 'field' }, bell, bellHint, gcalBox),
+    el('div', { class: 'grid2' }, field('وضعیت', statusSel).root, el('div', { class: 'field bell-field' }, el('label', {}, 'یادآوری'), el('div', { class: 'bell-row' }, bell, bellHint))),
+    gcalBox,
     err, el('div', { class: 'actions' }, btn, copyBtn, delBtn));
   const { close } = openDialog(edit ? 'ویرایش کار' : copyFrom ? 'کار جدید (کپی)' : 'کار جدید', form);
   (accountId0 ? desc : picker.input).focus();

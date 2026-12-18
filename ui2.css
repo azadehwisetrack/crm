@@ -1,0 +1,19 @@
+/* (i) guidance icons */
+.info-tip { display: inline-grid; place-items: center; width: 1.4rem; height: 1.4rem; border-radius: 50%; color: var(--muted); cursor: help; vertical-align: middle; margin: .1rem .25rem; }
+.info-tip:hover, .info-tip:focus-visible { color: var(--accent); outline: none; background: var(--accent-soft); }
+.info-pop { position: fixed; z-index: 2000; max-width: min(340px, 92vw); background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 10px 34px rgba(0,0,0,.22); padding: .6rem .85rem; font-size: .88rem; line-height: 1.85; white-space: pre-line; pointer-events: none; }
+
+/* task form: account + person and status + bell share a row */
+.bell-field .bell-row { display: flex; align-items: center; gap: .3rem; min-height: 2.5rem; }
+.bell-field .bell-toggle { padding: .4rem .75rem; font-size: .88rem; }
+
+/* account page */
+.geo-row { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.geo-row .geo-lab { color: var(--muted); font-size: .85rem; }
+.geo-row .if-field { min-width: 5.5rem; direction: ltr; }
+.map-btn { display: inline-grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; padding: 0; cursor: pointer; }
+.map-btn:disabled { opacity: .35; cursor: not-allowed; }
+.img-preview { display: block; margin-top: .5rem; max-width: min(100%, 360px); max-height: 240px; border-radius: 12px; border: 1px solid var(--border); object-fit: cover; background: var(--gray-bg); }
+.img-bad { color: var(--err); font-size: .85rem; margin-top: .3rem; }
+.section-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding-inline-end: 1rem; }
+.more-toggle { display: inline-flex; align-items: center; gap: .35rem; }

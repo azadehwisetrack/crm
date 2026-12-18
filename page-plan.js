@@ -35,7 +35,7 @@ export async function renderPlan(view) {
   const usersBar = el('div', { class: 'plan-users', role: 'group', 'aria-label': 'کاربران' });
   const typesBar = el('div', { class: 'plan-users', role: 'group', 'aria-label': 'نوع کار' });
   const text = el('textarea', { class: 'plan-text', rows: 14, readonly: false, 'aria-label': 'متن برنامهٔ روز', dir: 'rtl' });
-  const info = el('p', { class: 'muted' });
+  const info = el('p', { class: 'muted', 'data-keep': '' });        // a result message (changes with every choice): stays visible, not turned into an (i) icon
   const copyBtn = el('button', { type: 'button', class: 'btn primary' }, icon('copy', 17), 'کپی متن');
   const result = el('div', { class: 'card' });
 
@@ -70,9 +70,9 @@ export async function renderPlan(view) {
 
   async function refresh() {
     clear(result);
-    if (!user) { result.append(el('p', { class: 'muted' }, 'یکی از کاربران بالا را انتخاب کنید تا برنامهٔ این روز ساخته شود.')); return; }
+    if (!user) { result.append(el('p', { class: 'muted', 'data-keep': '' }, 'یکی از کاربران بالا را انتخاب کنید تا برنامهٔ این روز ساخته شود.')); return; }
     const my = ++seq;
-    result.append(el('p', { class: 'muted' }, 'در حال ساخت برنامه…'));
+    result.append(el('p', { class: 'muted', 'data-keep': '' }, 'در حال ساخت برنامه…'));
     let rows;
     try { rows = await api.userTasksOnDate(user.id, iso); } catch (e) { if (my === seq) { clear(result); result.append(el('p', { class: 'error' }, 'بارگذاری برنامه ناموفق بود.')); toastError(e); } return; }
     if (my !== seq) return;

@@ -19,12 +19,14 @@ import { quickTagBar } from './tags-ui.js';
 import { inlineEdit } from './inline-field.js';
 import { starsEl } from './stars.js';
 import { resetAccounts } from './lists.js';
+import { mapButton, toCoord } from './map-link.js';
 
 const ibtn = (name, label, fn, cls = 'icon-btn') => { const b = el('button', { type: 'button', class: cls, title: label, 'aria-label': label }, icon(name, 16)); b.addEventListener('click', fn); return b; };
 
 export async function renderAccount(view, { params }) {
   const id = params.id;
   let d = null;
+  let showAllTasks = false;                       // the tasks table shows the latest 3 tasks until you ask for all
   async function load() {
     if (!d) view.append(el('div', { class: 'card muted' }, 'در حال بارگذاری…'));
     try {
@@ -47,8 +49,41 @@ export async function renderAccount(view, { params }) {
       render: () => account.activity_fields?.name || '',
       save: async (v) => { const idv = v ? Number(v) : null; await upd({ field_id: idv }); account.activity_fields = idv ? { name: (lists.fields || []).find((f) => f.id === idv)?.name } : null; },
     });
+    // Location: latitude + longitude (numbers) and a map button that opens the place in a map app / new window
+    const coord = (key, label, limit) => inlineEdit({
+      get: () => (account[key] ?? ''), render: (v) => (v === '' || v === null ? '' : String(v)), num: true, hint: 'برای ویرایش کلیک کنید',
+      save: async (v) => {
+        const txt = String(v || '').trim().replace(',', '.').replace('٫', '.');
+        const n = txt === '' ? null : Number(txt);
+        if (n !== null && (!Number.isFinite(n) || Math.abs(n) > limit)) throw Object.assign(new Error('x'), { userMessage: `${label} باید عددی بین ${-limit} و ${limit} باشد.` });
+        await upd({ [key]: n }); map.sync();
+      },
+    });
+    const map = mapButton(() => account);
+    const geoRow = el('span', { class: 'geo-row' }, el('span', { class: 'geo-lab' }, 'عرض'), coord('latitude', 'عرض جغرافیایی', 90), el('span', { class: 'geo-lab' }, 'طول'), coord('longitude', 'طول جغرافیایی', 180), map);
+    // Picture: only the link is saved; the picture is shown straight from that address (not stored in our database)
+    const preview = el('div', { class: 'img-wrap' });
+    const drawPreview = () => {
+      preview.replaceChildren();
+      const u = account.image_url;
+      if (!u) return;
+      const img = el('img', { class: 'img-preview', src: u, alt: 'پیش‌نمایش تصویر', loading: 'lazy', referrerpolicy: 'no-referrer' });
+      img.addEventListener('error', () => preview.replaceChildren(el('div', { class: 'img-bad' }, 'تصویر بارگذاری نشد؛ لینک را بررسی کنید.')));
+      preview.append(img);
+    };
+    const imgLink = inlineEdit({
+      get: () => account.image_url || '', num: true, hint: 'لینک تصویر را اینجا بچسبانید',
+      render: (v) => (v ? (v.length > 48 ? v.slice(0, 45) + '…' : v) : ''),
+      save: async (v) => {
+        const u = String(v || '').trim();
+        if (u && !/^https?:\/\//i.test(u)) throw Object.assign(new Error('x'), { userMessage: 'لینک تصویر باید با http:// یا https:// شروع شود.' });
+        await upd({ image_url: u || null }); drawPreview();
+      },
+    });
+    drawPreview();
+    const imageBox = el('div', {}, imgLink, preview);
     const info = [['تلفن', field('landline', { num: true, render: (v) => (v ? phoneCell(v) : '') })], ['شهر', field('city')], ['منطقه', field('district')],
-      ['آدرس', field('address', { type: 'textarea' })], ['حوزه فعالیت', fieldSel],
+      ['آدرس', field('address', { type: 'textarea' })], ['موقعیت روی نقشه', geoRow], ['لینک تصویر', imageBox], ['حوزه فعالیت', fieldSel],
       ['تگ‌ها', quickTagBar({ account, tags: allTags, current: tagIds, top: topTags || [], onChange: (ids) => { d.tagIds = ids; } })]];
     const editBtn = el('button', { type: 'button', class: 'btn' }, icon('edit', 16), 'ویرایش');
     editBtn.addEventListener('click', () => openAccountDialog({ account, onSaved: load }));
@@ -62,7 +97,6 @@ export async function renderAccount(view, { params }) {
     view.append(el('div', { class: 'page-head' }, el('div', { class: 'acc-head' }, title, stars), el('div', { class: 'actions' }, editBtn, mergeBtn, delBtn)),
       el('div', { class: 'card' }, el('dl', { class: 'info' }, info.map(([k, v]) => [el('dt', {}, k), el('dd', {}, v || '—')]))));
 
-    if (state.profile?.is_admin) view.append(accessCard(account));
     const addP = el('button', { type: 'button', class: 'btn primary' }, icon('plus', 17), el('span', { class: 'btn-label' }, 'شخص'));
     addP.addEventListener('click', () => openAddPersonDialog({ account, onSaved: load }));
     const pt = dataTable({ onRefresh: () => load(),
@@ -87,7 +121,7 @@ export async function renderAccount(view, { params }) {
             ibtn('x', 'جدا کردن از این اکانت', async () => { if (!window.confirm('این شخص از اکانت جدا شود؟ (خود شخص حذف نمی‌شود.)')) return; try { await api.unlinkPerson(account.id, p.id); toast('شخص از اکانت جدا شد.', 'ok'); load(); } catch (e) { toast(friendlyError(e), 'error'); } })) },
       ],
     });
-    view.append(el('div', { class: 'card flush' }, el('h2', { class: 'card-title' }, 'اشخاص'), pt.root));
+    const personsCard = el('div', { class: 'card flush' }, el('h2', { class: 'card-title' }, 'اشخاص'), pt.root);
 
     const stageOf = (p) => opps.find((o) => o.product_id === p.id)?.stage || '';
     const prt = dataTable({ onRefresh: () => load(),
@@ -111,16 +145,29 @@ export async function renderAccount(view, { params }) {
           } },
       ],
     });
-    view.append(el('div', { class: 'card flush' }, el('h2', { class: 'card-title' }, 'محصولات و وضعیت فروش'), prt.root));
+    const productsCard = el('div', { class: 'card flush' }, el('h2', { class: 'card-title' }, 'محصولات و وضعیت فروش'), prt.root);
 
     const addT = el('button', { type: 'button', class: 'btn primary' }, icon('plus', 17), el('span', { class: 'btn-label' }, 'کار جدید'));
     addT.addEventListener('click', () => openTaskDialog({ account, onSaved: load }));
-    const tt = dataTable({ onRefresh: async () => { tt.setRows(await api.accountTasks(id)); },
-      id: 'account-tasks', title: 'کارهای ' + account.name, rows: tasks, actions: [addT], emptyText: 'کاری برای این اکانت ثبت نشده است.', defaultSort: { key: 'date', dir: 'desc' }, rowClass: taskRowClass(),
+    let allTasks = tasks;                                   // newest first (the data comes ordered by date, latest first)
+    const visibleTasks = () => (showAllTasks ? allTasks : allTasks.slice(0, 3));
+    const tt = dataTable({ onRefresh: async () => { allTasks = await api.accountTasks(id); d.tasks = allTasks; tt.setRows(visibleTasks()); drawToggle(); },
+      id: 'account-tasks', title: 'کارهای ' + account.name, rows: visibleTasks(), actions: [addT], emptyText: 'کاری برای این اکانت ثبت نشده است.', defaultSort: { key: 'date', dir: 'desc' }, rowClass: taskRowClass(),
       columns: taskColumns({ statuses: lists.statuses, lists, omit: ['account', 'district'], onSaved: load }),
       onBulk: (rows, patch) => api.bulkUpdateTasks(rows.map((r) => r.id), patch),
     });
-    view.append(el('div', { class: 'card flush' }, el('h2', { class: 'card-title' }, 'کارها'), tt.root));
+    // more than 3 tasks: an icon button shows all of them / hides them again
+    const toggle = el('button', { type: 'button', class: 'btn ghost more-toggle' });
+    function drawToggle() {
+      toggle.hidden = allTasks.length <= 3;
+      toggle.replaceChildren(icon(showAllTasks ? 'up' : 'down', 16), el('span', {}, showAllTasks ? 'نمایش ۳ کار آخر' : `نمایش همهٔ ${allTasks.length} کار`));
+      toggle.setAttribute('aria-expanded', String(showAllTasks));
+    }
+    toggle.addEventListener('click', () => { showAllTasks = !showAllTasks; tt.setRows(visibleTasks()); drawToggle(); });
+    drawToggle();
+    const tasksCard = el('div', { class: 'card flush' }, el('div', { class: 'section-head' }, el('h2', { class: 'card-title' }, 'کارها'), toggle), tt.root);
+    view.append(personsCard, tasksCard, productsCard);
+    if (state.profile?.is_admin) view.append(accessCard(account));
   }
   await load();
 }
