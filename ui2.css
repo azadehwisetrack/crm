@@ -17,3 +17,11 @@
 .img-bad { color: var(--err); font-size: .85rem; margin-top: .3rem; }
 .section-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding-inline-end: 1rem; }
 .more-toggle { display: inline-flex; align-items: center; gap: .35rem; }
+
+/* account page: basic information (right) + notes (left, on a desktop screen) */
+.info-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+.notes-box h3 { margin: 0 0 .5rem; font-size: .95rem; }
+.notes-box .if-field { display: block; min-height: 7rem; padding: .5rem .7rem; border: 1px solid var(--border); border-radius: 10px; white-space: pre-wrap; line-height: 1.9; background: var(--surface); }
+.notes-box .if-field.editing { padding: 0; border: 0; min-height: 0; }
+.notes-box .if-field textarea { min-height: 7rem; }
+@media (max-width: 860px) { .info-grid { grid-template-columns: 1fr; } }

@@ -32,8 +32,8 @@ export const accountFieldEdit = (fields) => ({
 });
 
 // Person text field: first_name, last_name (required), job_title, mobile (validated).
-export const personEdit = (field, { required = false } = {}) => ({
-  type: 'text', required, num: field === 'mobile',
+export const personEdit = (field, { required = false, type = 'text' } = {}) => ({
+  type, required, num: field === 'mobile',
   getValue: (p) => p[field] || '',
   save: async (p, v) => {
     let value = clean(v);

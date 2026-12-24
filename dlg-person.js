@@ -43,6 +43,7 @@ export async function openPersonDialog({ person = null, account = null, onSaved 
 
   const inp = (v, cls, num) => { const i = el('input', { type: 'text', autocomplete: 'off', value: v || '', class: cls }); if (num) i.setAttribute('data-kind', 'num'); return i; };
   const first = inp(p.first_name), last = inp(p.last_name), mobile = inp(p.mobile, 'ltr', true), job = inp(p.job_title);
+  const notes = el('textarea', { rows: 3 }); notes.value = p.notes || '';
   mobile.setAttribute('inputmode', 'tel');
 
   const err = el('div', { class: 'form-error error', role: 'alert' });
@@ -51,6 +52,7 @@ export async function openPersonDialog({ person = null, account = null, onSaved 
   const form = el('form', { class: 'dform', novalidate: true },
     el('div', { class: 'grid2' }, field('نام', first).root, field('نام خانوادگی *', last).root),
     el('div', { class: 'grid2' }, field('شماره موبایل', mobile).root, field('عنوان شغلی', job).root),
+    field('توضیحات', notes).root,
     picker ? picker.root : (edit ? el('div', { class: 'field' }, el('label', {}, 'اکانت‌ها'), chips, addPicker.root) : el('p', { class: 'muted' }, `اکانت: ${account.name}`)),
     err, el('div', { class: 'actions' }, btn, delBtn));
   const { close } = openDialog(edit ? 'ویرایش شخص' : 'شخص جدید', form);
@@ -67,7 +69,7 @@ export async function openPersonDialog({ person = null, account = null, onSaved 
       accountId = picker.getId();
       if (picker.input.value.trim() && !accountId) { err.textContent = 'اکانت را از فهرست انتخاب کنید یا خالی بگذارید.'; picker.input.focus(); return; }
     }
-    const row = { first_name: clean(first.value), last_name: lastName, mobile: mob || null, job_title: clean(job.value) };
+    const row = { first_name: clean(first.value), last_name: lastName, mobile: mob || null, job_title: clean(job.value), notes: clean(notes.value) };
     try {
       if (edit) {
         await api.updatePerson(p.id, row);
