@@ -2,9 +2,7 @@ import { el, openDialog, toast } from './ui.js';
 import { api } from './api.js';
 import { loadLists, resetAccounts } from './lists.js';
 import { field, selectEl, wireForm } from './fields.js';
-
-import { faText } from './normalize.js';
-const clean = (s) => faText(s) || null;
+import { clean, DUP_ACCOUNT } from './edits.js';
 
 // Create / edit an account. Only the title is required.
 export async function openAccountDialog({ account = null, onSaved }) {
@@ -35,7 +33,7 @@ export async function openAccountDialog({ account = null, onSaved }) {
     const row = { name, landline: clean(phone.value), city: clean(city.value), district: clean(district.value), address: clean(address.value), notes: clean(notes.value), field_id: fieldSel.value ? Number(fieldSel.value) : null };
     let saved;
     try { saved = edit ? await api.updateAccount(a.id, row) : await api.createAccount(row); }
-    catch (e) { if (e.code === '23505') e.userMessage = 'اکانت فعالی با این عنوان وجود دارد.'; throw e; }
+    catch (e) { if (e.code === '23505') e.userMessage = DUP_ACCOUNT; throw e; }
     resetAccounts();
     close();
     toast(edit ? 'اکانت ذخیره شد.' : 'اکانت ساخته شد.', 'ok');

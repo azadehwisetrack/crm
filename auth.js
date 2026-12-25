@@ -8,11 +8,11 @@ export const onChange = (fn) => listeners.add(fn);
 const notify = () => listeners.forEach((fn) => fn());
 const persian = (msg) => Object.assign(new Error(msg), { isPersian: true });
 
+// Throws when the profile cannot be read (offline, server error): that is not the same as "no access".
 async function loadProfile() {
-  state.profile = null;
-  if (!state.session) return;
-  try { state.profile = await api.getMyProfile(state.session.user.id, { quiet: true }); } catch { state.profile = null; }
-  if (state.profile && !state.profile.active) state.profile = null;
+  if (!state.session) { state.profile = null; return; }
+  const p = await api.getMyProfile(state.session.user.id, { quiet: true });
+  state.profile = p && p.active ? p : null;
 }
 
 export async function init() {
@@ -37,7 +37,7 @@ export async function login(email, password) {
     throw error;
   }
   state.session = data.session;
-  await loadProfile();
+  try { await loadProfile(); } catch (e) { await sb.auth.signOut(); state.session = null; throw e; }
   if (!state.profile) {
     await sb.auth.signOut();
     state.session = null;

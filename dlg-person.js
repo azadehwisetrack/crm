@@ -1,14 +1,13 @@
 import { el, openDialog, toast } from './ui.js';
 import { api } from './api.js';
 import { getAccounts } from './lists.js';
-import { normMobile, isMobile, faText } from './normalize.js';
+import { normMobile, isMobile } from './normalize.js';
 import { field, wireForm } from './fields.js';
+import { clean, BAD_MOBILE, dupMobileMessage } from './edits.js';
 import { accountPicker } from './account-picker.js';
 import { deletePerson } from './delete-dialogs.js';
 import { state } from './auth.js';
 import { icon } from './icons.js';
-
-const clean = (s) => faText(s) || null;
 
 // Create / edit a person. Only the last name is required; a mobile number (if given) must be a valid mobile.
 // Two people may have the same NAME; the same MOBILE number may belong to one person only.
@@ -59,31 +58,32 @@ export async function openPersonDialog({ person = null, account = null, onSaved 
   (edit ? last : first).focus();
   if (delBtn) delBtn.addEventListener('click', () => { close(); deletePerson(p, onSaved); });
 
+  let createdId = null;   // set once the new person is saved, so a retry never creates a second copy
   wireForm(form, btn, err, async () => {
     const lastName = clean(last.value);
     if (!lastName) { err.textContent = 'نام خانوادگی را وارد کنید.'; last.focus(); return; }
     const mob = normMobile(mobile.value);
-    if (mobile.value.trim() && !isMobile(mob)) { err.textContent = 'شمارهٔ موبایل معتبر نیست (مثال: 09123456789).'; mobile.focus(); return; }
+    if (mobile.value.trim() && !isMobile(mob)) { err.textContent = BAD_MOBILE; mobile.focus(); return; }
     let accountId = account ? account.id : null;
     if (picker) {
       accountId = picker.getId();
       if (picker.input.value.trim() && !accountId) { err.textContent = 'اکانت را از فهرست انتخاب کنید یا خالی بگذارید.'; picker.input.focus(); return; }
     }
     const row = { first_name: clean(first.value), last_name: lastName, mobile: mob || null, job_title: clean(job.value), notes: clean(notes.value) };
+    const id = edit ? p.id : createdId;
     try {
-      if (edit) {
-        await api.updatePerson(p.id, row);
-        const now = links.map((l) => l.id);
-        for (const id of now.filter((x) => !original.includes(x))) await api.linkPerson(id, p.id);
-        for (const id of original.filter((x) => !now.includes(x))) await api.unlinkPerson(id, p.id);
-      } else { const created = await api.createPerson(row); if (accountId) await api.linkPerson(accountId, created.id); }
+      if (id) await api.updatePerson(id, row);
+      else createdId = (await api.createPerson(row)).id;
     } catch (e) {
-      if (e.code === '23505') {
-        const o = await api.personByMobile(mob).catch(() => null);
-        e.userMessage = o ? `این شماره موبایل قبلاً برای «${[o.first_name, o.last_name].filter(Boolean).join(' ')}» ثبت شده است.` : 'این شماره موبایل تکراری است و قبلاً در سیستم ثبت شده است.';
-      }
+      // only the person write can collide on the mobile number; link errors keep their own message
+      if (e.code === '23505') e.userMessage = await dupMobileMessage(mob);
       throw e;
     }
+    if (edit) {
+      const now = links.map((l) => l.id);
+      for (const a of now.filter((x) => !original.includes(x))) await api.linkPerson(a, p.id);
+      for (const a of original.filter((x) => !now.includes(x))) await api.unlinkPerson(a, p.id);
+    } else if (accountId) await api.linkPerson(accountId, createdId);
     close();
     toast(edit ? 'شخص ذخیره شد.' : 'شخص اضافه شد.', 'ok');
     if (onSaved) onSaved();

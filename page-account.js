@@ -6,7 +6,7 @@ import { STAGE_LABELS, STAGE_CHOICES } from './i18n.js';
 import { dataTable } from './datatable.js';
 import { phoneCell } from './phone.js';
 import { taskColumns, taskRowClass } from './tasks-ui.js';
-import { personEdit } from './edits.js';
+import { personEdit, clean, fail, DUP_ACCOUNT } from './edits.js';
 import { openAccountDialog } from './dlg-account.js';
 import { openPersonDialog } from './dlg-person.js';
 import { openAddPersonDialog } from './dlg-account-person.js';
@@ -41,8 +41,8 @@ export async function renderAccount(view, { params }) {
     const { account, persons, products, opps, tasks, lists, primaryId, allTags, tagIds, topTags } = d;
     if (!account) { view.append(el('div', { class: 'card' }, 'اکانت پیدا نشد. ', el('a', { href: '#/accounts' }, 'بازگشت به اکانت‌ها'))); return; }
     // Click a value to edit it right here (the "ویرایش" button still opens the whole form).
-    const upd = async (patch) => { try { await api.updateAccount(account.id, patch); } catch (e) { if (e.code === '23505') e.userMessage = 'اکانت فعالی با این عنوان وجود دارد.'; throw e; } Object.assign(account, patch); };
-    const field = (key, opts = {}) => inlineEdit({ get: () => account[key] || '', render: opts.render || ((v) => v), type: opts.type || 'text', num: opts.num, required: opts.required, save: (v) => upd({ [key]: v || null }) });
+    const upd = async (patch) => { try { await api.updateAccount(account.id, patch); } catch (e) { if (e.code === '23505') e.userMessage = DUP_ACCOUNT; throw e; } Object.assign(account, patch); };
+    const field = (key, opts = {}) => inlineEdit({ get: () => account[key] || '', render: opts.render || ((v) => v), type: opts.type || 'text', num: opts.num, required: opts.required, save: (v) => upd({ [key]: clean(v) }) });
     const fieldOpts = [{ value: '', label: '— انتخاب نشده —' }, ...(lists.fields || []).map((f) => ({ value: f.id, label: f.name }))];
     const fieldSel = inlineEdit({
       get: () => account.field_id ?? '', type: 'select', options: fieldOpts,
@@ -53,7 +53,7 @@ export async function renderAccount(view, { params }) {
     const coord = (key, label, limit) => inlineEdit({
       get: () => (account[key] ?? ''), render: (v) => (v === '' || v === null ? '' : String(v)), num: true, hint: 'برای ویرایش کلیک کنید',
       save: async (v) => {
-        const txt = String(v || '').trim().replace(',', '.').replace('٫', '.');
+        const txt = String(v ?? '').trim().replace(/[۰-۹٠-٩]/g, (c) => c.charCodeAt(0) & 15).replace(/[,٫]/, '.');
         const n = txt === '' ? null : Number(txt);
         if (n !== null && (!Number.isFinite(n) || Math.abs(n) > limit)) throw Object.assign(new Error('x'), { userMessage: `${label} باید عددی بین ${-limit} و ${limit} باشد.` });
         await upd({ [key]: n }); map.sync();
@@ -76,7 +76,7 @@ export async function renderAccount(view, { params }) {
       render: (v) => (v ? (v.length > 48 ? v.slice(0, 45) + '…' : v) : ''),
       save: async (v) => {
         const u = String(v || '').trim();
-        if (u && !/^https?:\/\//i.test(u)) throw Object.assign(new Error('x'), { userMessage: 'لینک تصویر باید با http:// یا https:// شروع شود.' });
+        if (u && !/^https:\/\//i.test(u)) throw Object.assign(new Error('x'), { userMessage: 'لینک تصویر باید با https:// شروع شود.' });
         await upd({ image_url: u || null }); drawPreview();
       },
     });
@@ -92,7 +92,7 @@ export async function renderAccount(view, { params }) {
     // Merge (admin): this account + others you search for; you choose which one stays
     const mergeBtn = state.profile?.is_admin ? el('button', { type: 'button', class: 'btn ghost', title: 'ادغام این اکانت با اکانت‌های دیگر' }, icon('copy', 16), 'ادغام…') : null;
     if (mergeBtn) mergeBtn.addEventListener('click', () => openMergeDialog({ accounts: [{ id: account.id, name: account.name }], onDone: (mainId) => { if (mainId === account.id) load(); else location.hash = '#/account/' + mainId; } }));
-    const title = el('h1', { class: 'acc-title' }, inlineEdit({ get: () => account.name, render: (v) => v, required: true, hint: 'برای ویرایش نام کلیک کنید', save: async (v) => { await upd({ name: v }); resetAccounts(); } }));
+    const title = el('h1', { class: 'acc-title' }, inlineEdit({ get: () => account.name, render: (v) => v, required: true, hint: 'برای ویرایش نام کلیک کنید', save: async (v) => { const name = clean(v); if (!name) throw fail('عنوان اکانت را وارد کنید.'); await upd({ name }); resetAccounts(); } }));
     const stars = starsEl(account.importance, async (n) => { await api.updateAccount(account.id, { importance: n }); account.importance = n; });
     view.append(el('div', { class: 'page-head' }, el('div', { class: 'acc-head' }, title, stars), el('div', { class: 'actions' }, editBtn, mergeBtn, delBtn)),
       el('div', { class: 'card info-grid' }, el('dl', { class: 'info' }, info.map(([k, v]) => [el('dt', {}, k), el('dd', {}, v || '—')])),

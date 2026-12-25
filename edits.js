@@ -3,8 +3,14 @@ import { resetAccounts } from './lists.js';
 import { faText, normMobile, isMobile } from './normalize.js';
 
 // Inline-edit definitions for table cells (used by the accounts and persons tables).
-const clean = (s) => faText(s) || null;
-const fail = (msg) => Object.assign(new Error(msg), { userMessage: msg });
+export const clean = (s) => faText(s) || null;
+export const fail = (msg) => Object.assign(new Error(msg), { userMessage: msg });
+export const DUP_ACCOUNT = 'اکانت فعالی با این عنوان وجود دارد.';
+export const BAD_MOBILE = 'شمارهٔ موبایل معتبر نیست (مثال: 09123456789).';
+export async function dupMobileMessage(mobile) {
+  const o = mobile ? await api.personByMobile(mobile).catch(() => null) : null;
+  return o ? `این شماره موبایل قبلاً برای «${[o.first_name, o.last_name].filter(Boolean).join(' ')}» ثبت شده است.` : 'این شماره موبایل تکراری است و قبلاً در سیستم ثبت شده است.';
+}
 
 // Account text field: name (required), landline, city, district, address.
 export const accountEdit = (field, { required = false, type = 'text', num = false } = {}) => ({
@@ -13,7 +19,7 @@ export const accountEdit = (field, { required = false, type = 'text', num = fals
   save: async (a, v) => {
     const value = clean(v);
     try { await api.updateAccount(a.id, { [field]: value }); }
-    catch (e) { if (e.code === '23505') throw fail('اکانت فعالی با این عنوان وجود دارد.'); throw e; }
+    catch (e) { if (e.code === '23505') throw fail(DUP_ACCOUNT); throw e; }
     if (field === 'name') resetAccounts();
     return { [field]: value };
   },
@@ -39,14 +45,11 @@ export const personEdit = (field, { required = false, type = 'text' } = {}) => (
     let value = clean(v);
     if (field === 'mobile') {
       value = normMobile(v) || null;
-      if (value && !isMobile(value)) throw fail('شمارهٔ موبایل معتبر نیست (مثال: 09123456789).');
+      if (String(v ?? '').trim() && !isMobile(value)) throw fail(BAD_MOBILE);
     }
     try { await api.updatePerson(p.id, { [field]: value }); }
     catch (e) {
-      if (e.code === '23505') {
-        const o = await api.personByMobile(value).catch(() => null);
-        throw fail(o ? `این شماره موبایل قبلاً برای «${[o.first_name, o.last_name].filter(Boolean).join(' ')}» ثبت شده است.` : 'این شماره موبایل تکراری است و قبلاً در سیستم ثبت شده است.');
-      }
+      if (e.code === '23505') throw fail(await dupMobileMessage(value));
       throw e;
     }
     return { [field]: value };
