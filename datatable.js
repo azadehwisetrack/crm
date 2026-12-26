@@ -403,6 +403,10 @@ export function dataTable({ id, title = '', columns, rows = [], actions = [], on
     }, 120));
   }
 
+  tbody.addEventListener('dblclick', (e) => {
+    const td = e.target.closest?.('.phone-btn')?.closest('td');
+    if (td && editable(td)) startEdit(td);
+  });
   tbody.addEventListener('click', (e) => {
     const td = e.target.closest && e.target.closest('td');
     if (!td || !tbody.contains(td) || (e.target.closest('a,button,select,input,textarea,label'))) return;

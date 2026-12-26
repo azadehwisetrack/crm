@@ -83,8 +83,10 @@ export async function renderAccount(view, { params }) {
     drawPreview();
     const imageBox = el('div', {}, imgLink, preview);
     const info = [['تلفن', field('landline', { num: true, render: (v) => (v ? phoneCell(v) : '') })], ['شهر', field('city')], ['منطقه', field('district')],
-      ['آدرس', field('address', { type: 'textarea' })], ['موقعیت روی نقشه', geoRow], ['لینک تصویر', imageBox], ['حوزه فعالیت', fieldSel],
-      ['تگ‌ها', quickTagBar({ account, tags: allTags, current: tagIds, top: topTags || [], onChange: (ids) => { d.tagIds = ids; } })]];
+      ['آدرس', field('address', { type: 'textarea' })], ['موقعیت روی نقشه', geoRow], ['لینک تصویر', imageBox]];
+    // desktop (RTL): tags, activity field and notes in the right column; everything else in the left one
+    const main = [['تگ‌ها', quickTagBar({ account, tags: allTags, current: tagIds, top: topTags || [], onChange: (ids) => { d.tagIds = ids; } })], ['حوزه فعالیت', fieldSel]];
+    const infoList = (rows) => el('dl', { class: 'info' }, rows.map(([k, v]) => [el('dt', {}, k), el('dd', {}, v || '—')]));
     const editBtn = el('button', { type: 'button', class: 'btn' }, icon('edit', 16), 'ویرایش');
     editBtn.addEventListener('click', () => openAccountDialog({ account, onSaved: load }));
     const delBtn = state.profile?.is_admin ? el('button', { type: 'button', class: 'btn ghost danger' }, icon('trash', 16), 'حذف اکانت') : null;
@@ -95,8 +97,9 @@ export async function renderAccount(view, { params }) {
     const title = el('h1', { class: 'acc-title' }, inlineEdit({ get: () => account.name, render: (v) => v, required: true, hint: 'برای ویرایش نام کلیک کنید', save: async (v) => { const name = clean(v); if (!name) throw fail('عنوان اکانت را وارد کنید.'); await upd({ name }); resetAccounts(); } }));
     const stars = starsEl(account.importance, async (n) => { await api.updateAccount(account.id, { importance: n }); account.importance = n; });
     view.append(el('div', { class: 'page-head' }, el('div', { class: 'acc-head' }, title, stars), el('div', { class: 'actions' }, editBtn, mergeBtn, delBtn)),
-      el('div', { class: 'card info-grid' }, el('dl', { class: 'info' }, info.map(([k, v]) => [el('dt', {}, k), el('dd', {}, v || '—')])),
-        el('div', { class: 'notes-box' }, el('h3', {}, 'توضیحات'), field('notes', { type: 'textarea' }))));
+      el('div', { class: 'card info-grid' },
+        el('div', { class: 'acc-main' }, infoList(main), el('div', { class: 'notes-box' }, el('h3', {}, 'توضیحات'), field('notes', { type: 'textarea' }))),
+        el('div', { class: 'acc-rest' }, infoList(info))));
 
     const addP = el('button', { type: 'button', class: 'btn primary' }, icon('plus', 17), el('span', { class: 'btn-label' }, 'شخص'));
     addP.addEventListener('click', () => openAddPersonDialog({ account, onSaved: load }));
@@ -166,7 +169,7 @@ export async function renderAccount(view, { params }) {
     }
     toggle.addEventListener('click', () => { showAllTasks = !showAllTasks; tt.setRows(visibleTasks()); drawToggle(); });
     drawToggle();
-    const tasksCard = el('div', { class: 'card flush' }, el('div', { class: 'section-head' }, el('h2', { class: 'card-title' }, 'کارها'), toggle), tt.root);
+    const tasksCard = el('div', { class: 'card flush' }, el('h2', { class: 'card-title' }, 'کارها'), tt.root, el('div', { class: 'more-foot' }, toggle));
     view.append(personsCard, tasksCard, productsCard);
     if (state.profile?.is_admin) view.append(accessCard(account));
   }

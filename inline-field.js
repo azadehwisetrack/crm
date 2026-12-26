@@ -42,6 +42,7 @@ export function inlineEdit({ get, render, save, type = 'text', options = [], req
     input.addEventListener('blur', () => setTimeout(() => { if (!done && document.activeElement !== input) commit(); }, 100));
   }
   host.addEventListener('click', (e) => { if (e.target.closest('a,button,input,select,textarea')) return; start(); });
+  host.addEventListener('dblclick', (e) => { if (e.target.closest('.phone-btn')) start(); });
   host.addEventListener('keydown', (e) => { if (e.target === host && (e.key === 'Enter' || e.key === 'F2')) { e.preventDefault(); start(); } });
   show();
   return host;
