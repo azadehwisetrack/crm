@@ -165,6 +165,11 @@ export const api = {
     if (error) throw error;
     return { rows: data, count };
   },
+  auditList: (before, unread) => q(sb.rpc('rpc_audit_list', { p_before: before, p_unread: unread })),
+  auditUnread: () => q(sb.rpc('rpc_audit_unread', {})),
+  auditMark: (id, read) => q(sb.rpc('rpc_audit_mark', { p_id: id, p_read: read })),
+  auditViewers: () => q(sb.from('audit_viewers').select('*')),
+  setAuditViewer: (viewer, target, on) => q(on ? sb.from('audit_viewers').insert({ viewer, target }) : sb.from('audit_viewers').delete().eq('viewer', viewer).eq('target', target)),
   task: (id) => q(sb.from('v_tasks').select('*').eq('id', id).maybeSingle()),
   tasksOnDate: (iso) => cached('day:' + iso, () => q(sb.from('v_tasks').select('*').eq('due_date', iso).order('due_time'))),
   // Day plan: one user's tasks on one day, ordered by time.

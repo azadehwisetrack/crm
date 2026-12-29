@@ -1,3 +1,4 @@
+import { logCard } from './log.js';
 import { el, clear, toastError } from './ui.js';
 import { icon } from './icons.js';
 import { api } from './api.js';
@@ -95,6 +96,7 @@ export async function renderDashboard(view) {
   const today = todayTehran();
   view.append(el('div', { class: 'page-head' }, el('h1', {}, 'داشبورد'), el('span', { class: 'muted' }, `${weekdayName(today)} ${formatDate(today)}`)), stats,
     weeklyReportCard(),
+    logCard(),
     el('div', { class: 'card flush' }, el('h2', { class: 'card-title' }, 'آلارم‌های آینده'), rem.root),
     el('div', { class: 'card flush' }, el('h2', { class: 'card-title' }, 'کارهای امروز (برای انجام)'), t.root));
   function drawStats(d) {

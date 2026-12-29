@@ -15,6 +15,7 @@ import { renderAccount } from './page-account.js';
 import { renderPersons } from './page-persons.js';
 import { renderTasks } from './page-tasks.js';
 import { renderPlan } from './page-plan.js';
+import { logBell } from './log.js';
 import { renderSettings } from './page-settings.js';
 import { renderProfile, avatarNode } from './page-profile.js';
 import { openTaskDialog } from './dlg-task.js';
@@ -71,6 +72,7 @@ function renderShell() {
   ]);
   // Menu links keep a title + aria-label so they stay understandable when the menu is collapsed to icons.
   nav = el('nav', { class: 'side-nav', 'aria-label': 'منوی اصلی' }, NAV.filter((n) => (!n[3] || admin) && menuOk(n[0])).map(([path, label, ic]) => el('a', { href: '#' + path, title: label, 'aria-label': label }, icon(ic, 19), el('span', {}, label))));
+  nav.insertBefore(logBell('side-link log-bell'), nav.querySelector('a[href="#/settings"]'));   // just above settings
   const logoutBtn = el('button', { type: 'button', class: 'side-link', title: 'خروج' }, icon('logout', 19), el('span', {}, t.logout));
   logoutBtn.addEventListener('click', () => auth.logout());
   const me = el('a', { class: 'side-me', href: '#/profile', title: 'پروفایل' }, avatarNode(p, 36), el('span', { class: 'me-text' }, el('b', {}, p.display_name), el('small', { class: 'muted' }, admin ? 'مدیر سیستم' : 'کاربر')));
@@ -92,7 +94,7 @@ function renderShell() {
   menuBtn = el('button', { type: 'button', class: 'icon-btn menu-btn', 'aria-label': 'باز و بسته کردن منو', 'aria-expanded': 'false', 'aria-controls': 'sidebar' }, icon('menu', 22));
   menuBtn.addEventListener('click', () => setNavOpen(!shell.classList.contains('nav-open')));
   // The top bar (with the global search) is on every page; the menu button, brand and avatar only show on small screens.
-  const topbar = el('header', { class: 'topbar' }, menuBtn, brand(), search.root, el('a', { class: 'top-me', href: '#/profile', 'aria-label': 'پروفایل' }, avatarNode(p, 32)));
+  const topbar = el('header', { class: 'topbar' }, menuBtn, brand(), search.root, logBell('icon-btn log-bell top-bell'), el('a', { class: 'top-me', href: '#/profile', 'aria-label': 'پروفایل' }, avatarNode(p, 32)));
   const overlay = el('div', { class: 'overlay' });
   overlay.addEventListener('click', () => setNavOpen(false));
   view = el('main', { id: 'view', tabindex: '-1' });

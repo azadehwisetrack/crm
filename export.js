@@ -12,7 +12,7 @@ export const TABLES = [
   table('accounts'), table('contacts'), table('account_contacts', 'account_id', 'contact_id'), table('opportunities'), table('stage_history'),
   table('activities'), table('support_results'), table('tasks'), table('tags'), table('account_tags', 'account_id', 'tag_id'),
   table('account_access', 'account_id', 'user_id'), table('products'), table('task_users'), table('task_types'), table('task_statuses'),
-  table('activity_fields'), table('lookups', 'kind', 'key'), table('settings', 'key'),
+  table('activity_fields'), table('lookups', 'kind', 'key'), table('settings', 'key'), table('audit_log'), table('audit_viewers', 'viewer', 'target'),
 ];
 const GENERATED = ['name_norm', 'full_norm', 'desc_norm'];   // computed by the database from other columns
 

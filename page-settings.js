@@ -1,3 +1,4 @@
+import { renderLogAccess } from './log-access.js';
 import { el, clear, toast, friendlyError } from './ui.js';
 import { icon } from './icons.js';
 import { api } from './api.js';
@@ -85,6 +86,8 @@ function backupCard(host) {
   host.append(el('div', { class: 'card' }, el('p', {}, 'یک فایل ZIP شامل یک فایل CSV برای هر جدول (UTF-8، مناسب Excel). بکاپ خودکار وجود ندارد؛ هفته‌ای یک بار بگیرید و جای امنی نگه دارید.'), status, err, el('div', { class: 'actions' }, btn)));
 }
 
+TABS.push({ key: 'log-access', title: 'دسترسی لاگ' });
+
 export async function renderSettings(view, { params }) {
   const tab = TABS.find((x) => x.key === params.tab) || TABS[0];
   view.append(el('div', { class: 'page-head' }, el('h1', {}, 'تنظیمات')),
@@ -94,7 +97,7 @@ export async function renderSettings(view, { params }) {
   if (tab.key === 'backup') backupCard(host);
   else if (tab.key === 'shortcuts') host.append(el('div', { class: 'card' }, shortcutEditor()));
   else {
-    try { if (tab.key === 'logins') await renderLogins(host); else if (tab.key === 'tags') await renderTagsSettings(host); else await listEditor(host, tab); }
+    try { if (tab.key === 'logins') await renderLogins(host); else if (tab.key === 'tags') await renderTagsSettings(host); else if (tab.key === 'log-access') await renderLogAccess(host); else await listEditor(host, tab); }
     catch (e) { console.error(e); host.append(el('div', { class: 'card error' }, 'بارگذاری ناموفق بود: ' + friendlyError(e))); }
   }
 }
