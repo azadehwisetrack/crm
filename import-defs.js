@@ -60,6 +60,30 @@ function nameDef(key, title, table, example, sorted) {
   };
 }
 
+// The account fields that are validated the same way when creating and when updating. Empty cell -> null.
+function parseExtras(c, ctx, errs) {
+  const latitude = parseCoord(c.latitude, 90), longitude = parseCoord(c.longitude, 180);
+  if (latitude === undefined) errs.push(fail('عرض جغرافیایی', 'عرض جغرافیایی باید عددی بین -90 و 90 باشد.', c.latitude));
+  if (longitude === undefined) errs.push(fail('طول جغرافیایی', 'طول جغرافیایی باید عددی بین -180 و 180 باشد.', c.longitude));
+  if (latitude !== undefined && longitude !== undefined && (latitude === null) !== (longitude === null)) errs.push(fail(latitude === null ? 'عرض جغرافیایی' : 'طول جغرافیایی', 'طول و عرض جغرافیایی باید هر دو پر یا هر دو خالی باشند.'));
+  const gln = NUM(c.gln);
+  if (gln && !/^\d{13}$/.test(gln)) errs.push(fail('کد GLN', 'کد GLN باید ۱۳ رقم باشد.', c.gln));
+  const importance = parseStars(c.importance);
+  if (importance === null) errs.push(fail('ستاره', 'ستاره باید عددی از 0 تا 5 باشد.', c.importance));
+  const image = empty(c.image) ? '' : String(c.image).trim();
+  if (image && !/^https:\/\//i.test(image)) errs.push(fail('لینک تصویر', 'لینک تصویر باید با https:// شروع شود.', image));
+  const tagIds = new Set();
+  for (const t of S(c.tags).split(/[،,؛;]/).map((x) => x.trim()).filter(Boolean)) { const id = lookup(ctx.tags, t, 'تگ', 'تگ‌ها', errs); if (id != null) tagIds.add(id); }
+  return { latitude, longitude, gln: gln || null, importance, image_url: image || null,
+    notes: empty(c.notes) ? null : arabicToPersian(String(c.notes)).trim(), tags: [...tagIds] };
+}
+async function addTags(ids, payloads, message) {
+  const groups = new Map();                    // same tag set -> one call
+  payloads.forEach((p, i) => { if (!p._tags.length) return; const k = p._tags.join(','); if (!groups.has(k)) groups.set(k, { tags: p._tags, ids: [] }); groups.get(k).ids.push(ids[i]); });
+  try { for (const g of groups.values()) await api.bulkTagAccounts(g.ids, g.tags); }
+  catch (e) { e.noRetry = true; e.userMessage = message + friendlyError(e); throw e; }
+}
+
 export const IMPORT_DEFS = {
   accounts: {
     key: 'accounts', title: 'اکانت‌ها',
@@ -85,30 +109,16 @@ export const IMPORT_DEFS = {
       else if (st.seen.has(normFa(name))) errs.push(fail('عنوان', `عنوان «${name}» در همین فایل تکراری است (ردیف ${st.seen.get(normFa(name))}).`, name));
       const field_id = lookup(ctx.fields, c.field, 'حوزه فعالیت', 'حوزه فعالیت', errs);
       let phone = NUM(c.phone); if (/^[1-9]\d{9}$/.test(phone)) phone = '0' + phone;
-      const latitude = parseCoord(c.latitude, 90), longitude = parseCoord(c.longitude, 180);
-      if (latitude === undefined) errs.push(fail('عرض جغرافیایی', 'عرض جغرافیایی باید عددی بین -90 و 90 باشد.', c.latitude));
-      if (longitude === undefined) errs.push(fail('طول جغرافیایی', 'طول جغرافیایی باید عددی بین -180 و 180 باشد.', c.longitude));
-      if (latitude !== undefined && longitude !== undefined && (latitude === null) !== (longitude === null)) errs.push(fail(latitude === null ? 'عرض جغرافیایی' : 'طول جغرافیایی', 'طول و عرض جغرافیایی باید هر دو پر یا هر دو خالی باشند.'));
-      const gln = NUM(c.gln);
-      if (gln && !/^\d{13}$/.test(gln)) errs.push(fail('کد GLN', 'کد GLN باید ۱۳ رقم باشد.', c.gln));
-      const importance = parseStars(c.importance);
-      if (importance === null) errs.push(fail('ستاره', 'ستاره باید عددی از 0 تا 5 باشد.', c.importance));
-      const image = empty(c.image) ? '' : String(c.image).trim();
-      if (image && !/^https:\/\//i.test(image)) errs.push(fail('لینک تصویر', 'لینک تصویر باید با https:// شروع شود.', image));
-      const tagIds = new Set();
-      for (const t of S(c.tags).split(/[،,؛;]/).map((x) => x.trim()).filter(Boolean)) { const id = lookup(ctx.tags, t, 'تگ', 'تگ‌ها', errs); if (id != null) tagIds.add(id); }
+      const x = parseExtras(c, ctx, errs);
       if (errs.length) return { errors: errs };
       st.seen.set(normFa(name), st.rowNo);
       return { payload: { name, landline: phone || null, city: S(c.city) || null, district: S(c.district) || null, address: S(c.address) || null, field_id,
-        latitude, longitude, gln: gln || null, software: S(c.software) || null, importance, image_url: image || null,
-        notes: empty(c.notes) ? null : arabicToPersian(String(c.notes)).trim(), _tags: [...tagIds] } };
+        latitude: x.latitude, longitude: x.longitude, gln: x.gln, software: S(c.software) || null, importance: x.importance, image_url: x.image_url,
+        notes: x.notes, _tags: x.tags } };
     },
     async insertMany(payloads) {
       const created = await api.bulkInsert('accounts', payloads.map(({ _tags, ...p }) => p), 'id');
-      const groups = new Map();                    // same tag set -> one call
-      payloads.forEach((p, i) => { if (!p._tags.length) return; const k = p._tags.join(','); if (!groups.has(k)) groups.set(k, { tags: p._tags, ids: [] }); groups.get(k).ids.push(created[i].id); });
-      try { for (const g of groups.values()) await api.bulkTagAccounts(g.ids, g.tags); }
-      catch (e) { e.noRetry = true; e.userMessage = 'اکانت ساخته شد ولی تگ‌گذاری انجام نشد: ' + friendlyError(e); throw e; }
+      await addTags(created.map((r) => r.id), payloads, 'اکانت ساخته شد ولی تگ‌گذاری انجام نشد: ');
     },
   },
 
@@ -218,6 +228,59 @@ export const IMPORT_DEFS = {
   statuses: nameDef('statuses', 'وضعیت کارها', 'task_statuses', 'در انتظار مشتری', true),
   types: nameDef('types', 'نوع کار', 'task_types', 'بازدید', true),
   fields: nameDef('fields', 'حوزه فعالیت اکانت‌ها', 'activity_fields', 'داروخانه شهری'),
+};
+
+// Update mode for accounts: rows are matched to existing active accounts by code (if the cell is filled) or by title.
+// Only filled cells are written; empty cells keep the stored value. Tags are added, never removed. Nothing is created.
+const acc = IMPORT_DEFS.accounts;
+acc.updateMode = {
+  key: 'accounts-update', title: 'به‌روزرسانی اکانت‌ها',
+  columns: [{ key: 'code', title: 'کد اکانت', aliases: ['کد'], example: 'P-0001' }, ...acc.columns.map((c) => ({ ...c, required: false }))],
+  async context() {
+    const [accs, lists, tags] = await Promise.all([api.accounts(), loadLists(true), api.tags()]);
+    const byCode = new Map(), byTitle = new Map();
+    for (const a of accs) {
+      if (a.status !== 'active') continue;
+      byCode.set(faKey(a.code), a);
+      const k = normFa(a.name); byTitle.set(k, [...(byTitle.get(k) || []), a]);
+    }
+    return { byCode, byTitle, fields: byName(lists.fields), tags: byName(tags) };
+  },
+  row(c, ctx, st) {
+    const errs = [], name = S(c.title), code = S(c.code);
+    let hit = null;
+    if (code) { hit = ctx.byCode.get(faKey(code)); if (!hit) return { errors: [fail('کد اکانت', `اکانتی با کد «${code}» پیدا نشد.`, c.code)] }; }
+    else if (name) {
+      const list = ctx.byTitle.get(normFa(name)) || [];
+      if (!list.length) return { errors: [fail('عنوان', `اکانتی با عنوان «${name}» پیدا نشد.`, name)] };
+      if (list.length > 1) return { errors: [fail('عنوان', `چند اکانت با عنوان «${name}» وجود دارد؛ ستون «کد اکانت» را پر کنید.`, name)] };
+      hit = list[0];
+    } else return { errors: [fail('کد اکانت', 'کد اکانت و عنوان هر دو خالی است.')] };
+    if (st.seen.has(hit.id)) return { errors: [fail('عنوان', `این اکانت در همین فایل تکراری است (ردیف ${st.seen.get(hit.id)}).`, name || code)] };
+
+    const patch = {};
+    if (name && name !== faText(hit.name)) {          // renaming is only possible when matched by code
+      if ((ctx.byTitle.get(normFa(name)) || []).some((a) => a.id !== hit.id)) errs.push(fail('عنوان', `اکانت دیگری با عنوان «${name}» ثبت شده است.`, name));
+      else patch.name = name;
+    }
+    let phone = NUM(c.phone); if (/^[1-9]\d{9}$/.test(phone)) phone = '0' + phone;
+    if (phone) patch.landline = phone;
+    for (const k of ['city', 'district', 'address', 'software']) if (S(c[k])) patch[k] = S(c[k]);
+    if (!empty(c.field)) patch.field_id = lookup(ctx.fields, c.field, 'حوزه فعالیت', 'حوزه فعالیت', errs);
+    const extra = parseExtras(c, ctx, errs);
+    for (const k of ['latitude', 'longitude', 'gln', 'image_url', 'notes']) if (extra[k] != null) patch[k] = extra[k];
+    if (!empty(c.importance) && extra.importance != null) patch.importance = extra.importance;
+    if (errs.length) return { errors: errs };
+    if (!Object.keys(patch).length && !extra.tags.length) return { errors: [fail('', 'در این ردیف مقداری برای به‌روزرسانی نیست.')] };
+    st.seen.set(hit.id, st.rowNo);
+    return { payload: { id: hit.id, patch, _tags: extra.tags } };
+  },
+  async insertMany(payloads) {
+    for (let i = 0; i < payloads.length; i += 8) {       // 8 requests at a time; repeating an update is harmless
+      await Promise.all(payloads.slice(i, i + 8).map((p) => (Object.keys(p.patch).length ? api.updateAccount(p.id, p.patch) : null)));
+    }
+    await addTags(payloads.map((p) => p.id), payloads, 'اطلاعات اکانت به‌روز شد ولی تگ‌گذاری انجام نشد: ');
+  },
 };
 
 export const templateRows = (def) => [def.columns.map((c) => c.title + (c.required ? ' *' : '')), def.columns.map((c) => c.example || '')];
