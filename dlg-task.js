@@ -47,6 +47,9 @@ export async function openTaskDialog({ task = null, copyFrom = null, account = n
   // A copy always starts as "to do", even when the original is done.
   const statusSel = selectEl([{ value: '', label: '—' }, ...lists.statuses.map((x) => ({ value: x.id, label: x.name }))], task ? (task.status_id ?? '') : (todo?.id ?? ''));
 
+  // Product: optional, one at most. An inactive product stays listed only on the task that already has it.
+  const productSel = selectEl([{ value: '', label: '— بدون محصول —' }, ...lists.products.filter((p) => p.active !== false || p.id === src?.product_id).map((p) => ({ value: p.id, label: p.name }))], src?.product_id ?? '');
+
   // Alarm bell: remind the responsible user at the date and time above.
   let reminder = isCopy ? false : !!src?.reminder;
   const bell = el('button', { type: 'button', class: 'bell-toggle', 'aria-pressed': String(reminder) }, icon('bell', 18), el('span', {}, ''));
@@ -92,6 +95,7 @@ export async function openTaskDialog({ task = null, copyFrom = null, account = n
   const form = el('form', { class: 'dform', novalidate: true },
     el('div', { class: 'grid2' }, picker.root, field('شخص', personSel).root),
     field('شرح', desc).root,
+    field('محصول', productSel).root,
     el('div', { class: 'grid2' }, date.root, time.root),
     el('div', { class: 'grid2' }, field('نوع', typeSel).root, field('کاربر', userSel).root),
     el('div', { class: 'grid2' }, field('وضعیت', statusSel).root, el('div', { class: 'field bell-field' }, el('label', {}, 'یادآوری'), el('div', { class: 'bell-row' }, bell, bellHint))),
@@ -106,7 +110,7 @@ export async function openTaskDialog({ task = null, copyFrom = null, account = n
       const d = date.value(), tm = time.value();
       const snap = { account_id: picker.getId() || task.account_id, person_id: personSel.value || null, description: desc.value,
         due_date: d.ok && d.iso ? d.iso : task.due_date, due_time: tm.ok ? tm.text : String(task.due_time).slice(0, 5),
-        type_id: typeSel.value ? Number(typeSel.value) : null, user_id: userSel.value ? Number(userSel.value) : null, reminder };
+        type_id: typeSel.value ? Number(typeSel.value) : null, user_id: userSel.value ? Number(userSel.value) : null, product_id: productSel.value ? Number(productSel.value) : null, reminder };
       close();
       openTaskDialog({ copyFrom: snap, onSaved });
     });
@@ -125,7 +129,7 @@ export async function openTaskDialog({ task = null, copyFrom = null, account = n
     const kept = edit && task.reminder && d.iso === task.due_date && tm.text === String(task.due_time).slice(0, 5);
     if (reminder && !kept) { const m = bellProblem(); if (m && m !== CLOSED_ALARM_MSG) { err.textContent = m; return; } }
     const row = { account_id: accId, person_id: personSel.value || null, description: faText(desc.value) || null, due_date: d.iso, due_time: tm.text,
-      type_id: num(typeSel.value), user_id: num(userSel.value), status_id: num(statusSel.value), reminder: reminder && !isClosedKind(lists.statuses.find((s) => String(s.id) === String(statusSel.value))?.kind) };
+      type_id: num(typeSel.value), user_id: num(userSel.value), status_id: num(statusSel.value), product_id: num(productSel.value), reminder: reminder && !isClosedKind(lists.statuses.find((s) => String(s.id) === String(statusSel.value))?.kind) };
     if (edit) await api.updateTask(task.id, row); else await api.createTask(row);
     close();
     toast(edit ? 'کار ذخیره شد.' : 'کار ثبت شد.', 'ok');

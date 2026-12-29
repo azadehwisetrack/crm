@@ -25,7 +25,7 @@ const personLabel = (p) => [personName(p), p.mobile].filter(Boolean).join(' · '
 // lists: { statuses, types, users }.  onSaved: reload after a dialog saved.  onChanged: extra callback after a status change.
 export function taskColumns({ statuses = [], lists = {}, omit = [], onChanged, onSaved, onEdit, onCopy } = {}) {
   const sts = statuses.length ? statuses : (lists.statuses || []);
-  const types = lists.types || [], users = lists.users || [];
+  const types = lists.types || [], users = lists.users || [], products = lists.products || [];
   const upd = (r, patch) => api.updateTask(r.id, patch);
   const listEdit = (items, idKey, nameKey, kindKey) => ({
     type: 'select',
@@ -74,6 +74,7 @@ export function taskColumns({ statuses = [], lists = {}, omit = [], onChanged, o
     { key: 'time', title: 'ساعت', width: 80, cls: 'nowrap', value: (r) => String(r.due_time).slice(0, 5),
       bulk: { type: 'time', apply: (tm) => ({ db: { due_time: tm }, local: { due_time: tm } }) },
       edit: { type: 'time', getValue: (r) => String(r.due_time).slice(0, 5), save: async (r, tm) => { await upd(r, { due_time: tm }); return { due_time: tm }; } } },
+    { key: 'product', title: 'محصول', width: 120, value: (r) => r.product_name, edit: listEdit(products, 'product_id', 'product_name'), bulk: listBulk(products, 'product_id', 'product_name') },
     { key: 'type', title: 'نوع', width: 100, value: (r) => r.type_name, edit: listEdit(types, 'type_id', 'type_name', 'type_kind'), bulk: listBulk(types, 'type_id', 'type_name', 'type_kind') },
     { key: 'user', title: 'کاربر', width: 120, value: (r) => r.user_name, edit: listEdit(users, 'user_id', 'user_name'), bulk: listBulk(users, 'user_id', 'user_name') },
     { key: 'status', title: 'وضعیت', width: 150, value: (r) => r.status_name, render: (r, ctx) => statusCell(r, ctx), bulk: listBulk(sts, 'status_id', 'status_name', 'status_kind') },

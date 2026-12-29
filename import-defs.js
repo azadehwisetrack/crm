@@ -163,7 +163,7 @@ export const IMPORT_DEFS = {
       { key: 'person', title: 'شخص', aliases: ['نام شخص'], example: 'علی احمدی' },
       { key: 'description', title: 'شرح', aliases: ['توضیحات', 'توضیح'], example: 'پیگیری پیشنهاد' },
       { key: 'date', title: 'تاریخ', example: '1405/09/10' }, { key: 'time', title: 'ساعت', example: '09:30' },
-      { key: 'type', title: 'نوع', aliases: ['نوع کار'], example: 'تماس' }, { key: 'user', title: 'کاربر', example: '' }, { key: 'status', title: 'وضعیت', example: 'برای انجام' },
+      { key: 'product', title: 'محصول', example: '' }, { key: 'type', title: 'نوع', aliases: ['نوع کار'], example: 'تماس' }, { key: 'user', title: 'کاربر', example: '' }, { key: 'status', title: 'وضعیت', example: 'برای انجام' },
       { key: 'reminder', title: 'یادآوری', aliases: ['آلارم'], example: 'خاموش' },
     ],
     async context() {
@@ -173,7 +173,7 @@ export const IMPORT_DEFS = {
         if (!byAccount.has(l.accounts.id)) byAccount.set(l.accounts.id, []);
         byAccount.get(l.accounts.id).push({ id: p.id, full: normFa([p.first_name, p.last_name].filter(Boolean).join(' ')), last: normFa(p.last_name), mobile: p.mobile });
       }
-      return { accounts: new Map(accs.map((a) => [normFa(a.name), a])), byAccount, types: byName(lists.types), closed: new Set(lists.statuses.filter((s) => isClosedKind(s.kind)).map((s) => s.id)), users: byName(lists.users), statuses: byName(lists.statuses), todo: (lists.statuses.find((s) => s.kind === 'todo') || {}).id ?? null };
+      return { accounts: new Map(accs.map((a) => [normFa(a.name), a])), byAccount, types: byName(lists.types), products: byName(lists.products), closed: new Set(lists.statuses.filter((s) => isClosedKind(s.kind)).map((s) => s.id)), users: byName(lists.users), statuses: byName(lists.statuses), todo: (lists.statuses.find((s) => s.kind === 'todo') || {}).id ?? null };
     },
     row(c, ctx) {
       const errs = [];
@@ -190,6 +190,7 @@ export const IMPORT_DEFS = {
       const t = parseTime(c.time); if (!t) errs.push(fail('ساعت', `ساعت «${c.time}» معتبر نیست (نمونه: 09:30).`, c.time));
       const type_id = lookup(ctx.types, c.type, 'نوع کار', 'نوع', errs), user_id = lookup(ctx.users, c.user, 'کاربر', 'کاربر', errs);
       const status_id = empty(c.status) ? ctx.todo : lookup(ctx.statuses, c.status, 'وضعیت', 'وضعیت', errs);
+      const product_id = lookup(ctx.products, c.product, 'محصول', 'محصول', errs);
       const bell = faKey(S(c.reminder)), reminder = ['روشن', 'بله', '1', 'on', 'yes'].includes(bell);
       if (bell && !reminder && !['خاموش', 'خیر', '0', 'off', 'no'].includes(bell)) errs.push(fail('یادآوری', 'یادآوری باید «روشن» یا «خاموش» باشد.', c.reminder));
       if (reminder && d && t) {                        // same alarm rules as the task form
@@ -197,7 +198,7 @@ export const IMPORT_DEFS = {
         else if (isPastTask({ due_date: d.iso, due_time: t.text })) errs.push(fail('یادآوری', PAST_ALARM_MSG, c.reminder));
       }
       if (errs.length) return { errors: errs };
-      return { payload: { account_id: acc.id, person_id, description: S(c.description) || null, due_date: d.iso, due_time: t.text, type_id, user_id, status_id, reminder } };
+      return { payload: { account_id: acc.id, person_id, description: S(c.description) || null, due_date: d.iso, due_time: t.text, type_id, user_id, status_id, product_id, reminder } };
     },
     async insertMany(payloads) { await api.bulkInsert('tasks', payloads); },
   },
