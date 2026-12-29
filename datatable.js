@@ -14,7 +14,7 @@ import { attachDatePicker } from './calendar.js';
 //  - clickable "chips" above the table (quick filters), quick search box
 //  - click a cell to edit it in place (like Excel / Google Sheets): Enter saves and moves down, Tab moves sideways, Esc cancels
 //  - sort, filters, search, chip, column widths/order are saved per user in the database and survive page changes and logout
-// column: { key, title, value(row), text?(row), render?(row, ctx), width?, cls?, noSort?, noFilter?, noExport?, hiddenByDefault?,
+// column: { key, title, value(row), text?(row), render?(row, ctx), width?, cls?, noSort?, noFilter?, noExport?, hiddenByDefault?, alwaysExport?,
 //           edit?: { type: 'text'|'textarea'|'date'|'time'|'select', getValue?(row), options?(row), required?, num?, canEdit?(row), save(row, value) -> patch } }
 // chip: { key, label, cls?, test(row) }
 const NUM_W = 52, SEL_W = 42;
@@ -508,7 +508,8 @@ export function dataTable({ id, title = '', columns, rows = [], actions = [], on
 
   // ---------- toolbar, export, settings dialog
   function exportXlsx() {
-    const cols = visible().filter((c) => !c.noExport);
+    const shown = visible();
+    const cols = [...shown, ...columns.filter((c) => c.alwaysExport && !shown.includes(c))].filter((c) => !c.noExport);
     const out = [cols.map((c) => c.title), ...processed().map((r) => cols.map((c) => (c.exportValue ? c.exportValue(r) : txt(c, r))))];
     downloadBlob(makeXlsx([{ name: title || id, rows: out, widths: cols.map((c) => Math.max(10, Math.round(widthOf(c) / 7))) }]), `${exportName || id}-${todayTehran()}.xlsx`);
     toast(`فایل اکسل (${out.length - 1} ردیف) دانلود شد.`, 'ok');

@@ -1,8 +1,9 @@
 import { api } from './api.js';
-import { normFa, faText, digitsEn, normMobile, isMobile, faKey } from './normalize.js';
+import { normFa, faText, arabicToPersian, digitsEn, normMobile, isMobile, faKey } from './normalize.js';
 import { parseDateInput, parseTimeInput, excelSerialToIso, excelFractionToTime, todayTehran } from './jalali.js';
 import { loadLists } from './lists.js';
 import { friendlyError } from './ui.js';
+import { isPastTask, isClosedKind, PAST_ALARM_MSG, CLOSED_ALARM_MSG } from './tasks-ui.js';
 
 // Excel/CSV import definitions. Every row is validated on its own: valid rows are imported, invalid rows are
 // reported with the row number, the column and a plain explanation.
@@ -24,6 +25,20 @@ function parseTime(v) {
   if (empty(v)) return { text: '00:00' };
   if (typeof v === 'number') { if (v < 1 || v % 1) return { text: excelFractionToTime(v) }; const r = parseTimeInput(String(v)); return r.ok ? { text: r.text } : null; }
   const r = parseTimeInput(digitsEn(String(v))); return r.ok ? { text: r.text } : null;
+}
+// A decimal coordinate; accepts Persian digits and , or ٫ as the decimal mark. null = empty, undefined = invalid.
+function parseCoord(v, limit) {
+  if (empty(v)) return null;
+  const s = digitsEn(String(v)).replace(/[\s\u200c\u200e\u200f]/g, '').replace(/[,٫]/, '.');
+  if (!/^-?\d+(\.\d+)?$/.test(s)) return undefined;
+  const n = Number(s); return Math.abs(n) <= limit ? n : undefined;
+}
+// 0..5: a number, or stars as written by the Excel export (★★★☆☆)
+function parseStars(v) {
+  if (empty(v)) return 0;
+  const s = digitsEn(String(v)).replace('بدون ستاره', '0').replace('ستاره', '').trim();
+  if (/^[★☆⭐\s]+$/.test(s)) { const n = (s.match(/[★⭐]/g) || []).length; return n <= 5 ? n : null; }
+  return /^[0-5]$/.test(s) ? Number(s) : null;
 }
 const byName = (rows) => new Map(rows.map((r) => [normFa(r.name), r.id]));
 const lookup = (map, v, label, column, errs) => { if (empty(v)) return null; const id = map.get(normFa(S(v))); if (id == null) errs.push(fail(column, `${label} «${S(v)}» در تنظیمات تعریف نشده است.`, v)); return id ?? null; };
@@ -53,8 +68,16 @@ export const IMPORT_DEFS = {
       { key: 'phone', title: 'تلفن', aliases: ['شماره تلفن', 'تلفن ثابت'], example: '02112345678' },
       { key: 'city', title: 'شهر', example: 'تهران' }, { key: 'district', title: 'منطقه', example: 'منطقه ۳' },
       { key: 'address', title: 'آدرس', example: 'خیابان ولیعصر' }, { key: 'field', title: 'حوزه فعالیت', aliases: ['حوزه'], example: 'داروخانه' },
+      { key: 'latitude', title: 'عرض جغرافیایی', aliases: ['عرض', 'latitude', 'lat'], example: '35.7219' },
+      { key: 'longitude', title: 'طول جغرافیایی', aliases: ['طول', 'longitude', 'lng', 'lon'], example: '51.3347' },
+      { key: 'gln', title: 'کد GLN', aliases: ['GLN'], example: '6260000000000' },
+      { key: 'software', title: 'نرم‌افزار', aliases: ['نرم افزار داروخانه', 'software'], example: '' },
+      { key: 'importance', title: 'ستاره', aliases: ['اهمیت'], example: '3' },
+      { key: 'tags', title: 'تگ‌ها', aliases: ['تگ', 'برچسب', 'برچسب‌ها'], example: '' },
+      { key: 'image', title: 'لینک تصویر', aliases: ['تصویر'], example: '' },
+      { key: 'notes', title: 'توضیحات', aliases: ['توضیح', 'یادداشت'], example: '' },
     ],
-    async context() { const [accs, lists] = await Promise.all([api.accountNames(), loadLists(true)]); return { names: new Set(accs.map((a) => normFa(a.name))), fields: byName(lists.fields) }; },
+    async context() { const [accs, lists, tags] = await Promise.all([api.accountNames(), loadLists(true), api.tags()]); return { names: new Set(accs.map((a) => normFa(a.name))), fields: byName(lists.fields), tags: byName(tags) }; },
     row(c, ctx, st) {
       const errs = [], name = S(c.title);
       if (!name) errs.push(fail('عنوان', 'عنوان خالی است.'));
@@ -62,11 +85,31 @@ export const IMPORT_DEFS = {
       else if (st.seen.has(normFa(name))) errs.push(fail('عنوان', `عنوان «${name}» در همین فایل تکراری است (ردیف ${st.seen.get(normFa(name))}).`, name));
       const field_id = lookup(ctx.fields, c.field, 'حوزه فعالیت', 'حوزه فعالیت', errs);
       let phone = NUM(c.phone); if (/^[1-9]\d{9}$/.test(phone)) phone = '0' + phone;
+      const latitude = parseCoord(c.latitude, 90), longitude = parseCoord(c.longitude, 180);
+      if (latitude === undefined) errs.push(fail('عرض جغرافیایی', 'عرض جغرافیایی باید عددی بین -90 و 90 باشد.', c.latitude));
+      if (longitude === undefined) errs.push(fail('طول جغرافیایی', 'طول جغرافیایی باید عددی بین -180 و 180 باشد.', c.longitude));
+      if (latitude !== undefined && longitude !== undefined && (latitude === null) !== (longitude === null)) errs.push(fail(latitude === null ? 'عرض جغرافیایی' : 'طول جغرافیایی', 'طول و عرض جغرافیایی باید هر دو پر یا هر دو خالی باشند.'));
+      const gln = NUM(c.gln);
+      if (gln && !/^\d{13}$/.test(gln)) errs.push(fail('کد GLN', 'کد GLN باید ۱۳ رقم باشد.', c.gln));
+      const importance = parseStars(c.importance);
+      if (importance === null) errs.push(fail('ستاره', 'ستاره باید عددی از 0 تا 5 باشد.', c.importance));
+      const image = empty(c.image) ? '' : String(c.image).trim();
+      if (image && !/^https:\/\//i.test(image)) errs.push(fail('لینک تصویر', 'لینک تصویر باید با https:// شروع شود.', image));
+      const tagIds = new Set();
+      for (const t of S(c.tags).split(/[،,؛;]/).map((x) => x.trim()).filter(Boolean)) { const id = lookup(ctx.tags, t, 'تگ', 'تگ‌ها', errs); if (id != null) tagIds.add(id); }
       if (errs.length) return { errors: errs };
       st.seen.set(normFa(name), st.rowNo);
-      return { payload: { name, landline: phone || null, city: S(c.city) || null, district: S(c.district) || null, address: S(c.address) || null, field_id } };
+      return { payload: { name, landline: phone || null, city: S(c.city) || null, district: S(c.district) || null, address: S(c.address) || null, field_id,
+        latitude, longitude, gln: gln || null, software: S(c.software) || null, importance, image_url: image || null,
+        notes: empty(c.notes) ? null : arabicToPersian(String(c.notes)).trim(), _tags: [...tagIds] } };
     },
-    async insertMany(payloads) { await api.bulkInsert('accounts', payloads); },
+    async insertMany(payloads) {
+      const created = await api.bulkInsert('accounts', payloads.map(({ _tags, ...p }) => p), 'id');
+      const groups = new Map();                    // same tag set -> one call
+      payloads.forEach((p, i) => { if (!p._tags.length) return; const k = p._tags.join(','); if (!groups.has(k)) groups.set(k, { tags: p._tags, ids: [] }); groups.get(k).ids.push(created[i].id); });
+      try { for (const g of groups.values()) await api.bulkTagAccounts(g.ids, g.tags); }
+      catch (e) { e.noRetry = true; e.userMessage = 'اکانت ساخته شد ولی تگ‌گذاری انجام نشد: ' + friendlyError(e); throw e; }
+    },
   },
 
   persons: {
@@ -77,6 +120,7 @@ export const IMPORT_DEFS = {
       { key: 'mobile', title: 'شماره موبایل', aliases: ['موبایل', 'همراه', 'شماره همراه'], example: '09123456789' },
       { key: 'job', title: 'عنوان شغلی', aliases: ['سمت', 'شغل'], example: 'مدیر' },
       { key: 'account', title: 'اکانت', aliases: ['عنوان اکانت', 'نام اکانت'], example: 'داروخانه دکتر احمدی' },
+      { key: 'notes', title: 'توضیحات', aliases: ['توضیح', 'یادداشت'], example: '' },
     ],
     async context() { const [persons, accs] = await Promise.all([api.persons(), api.accountNames()]); return { mobiles: new Set(persons.map((p) => p.mobile).filter(Boolean)), accounts: new Map(accs.map((a) => [normFa(a.name), a.id])) }; },
     row(c, ctx, st) {
@@ -93,7 +137,7 @@ export const IMPORT_DEFS = {
       if (!empty(c.account)) { account_id = ctx.accounts.get(normFa(S(c.account))); if (!account_id) errs.push(fail('اکانت', `اکانتی با عنوان «${S(c.account)}» پیدا نشد.`, c.account)); }
       if (errs.length) return { errors: errs };
       if (mobile) st.seen.set(mobile, st.rowNo);
-      return { payload: { first_name: S(c.first) || null, last_name: last, mobile, job_title: S(c.job) || null, _account_id: account_id } };
+      return { payload: { first_name: S(c.first) || null, last_name: last, mobile, job_title: S(c.job) || null, notes: empty(c.notes) ? null : arabicToPersian(String(c.notes)).trim(), _account_id: account_id } };
     },
     async insertMany(payloads) {
       const created = await api.bulkInsert('contacts', payloads.map(({ _account_id, ...p }) => p), 'id');
@@ -110,6 +154,7 @@ export const IMPORT_DEFS = {
       { key: 'description', title: 'شرح', aliases: ['توضیحات', 'توضیح'], example: 'پیگیری پیشنهاد' },
       { key: 'date', title: 'تاریخ', example: '1405/09/10' }, { key: 'time', title: 'ساعت', example: '09:30' },
       { key: 'type', title: 'نوع', aliases: ['نوع کار'], example: 'تماس' }, { key: 'user', title: 'کاربر', example: '' }, { key: 'status', title: 'وضعیت', example: 'برای انجام' },
+      { key: 'reminder', title: 'یادآوری', aliases: ['آلارم'], example: 'خاموش' },
     ],
     async context() {
       const [lists, accs, persons] = await Promise.all([loadLists(true), api.accountNames(), api.persons()]);
@@ -118,7 +163,7 @@ export const IMPORT_DEFS = {
         if (!byAccount.has(l.accounts.id)) byAccount.set(l.accounts.id, []);
         byAccount.get(l.accounts.id).push({ id: p.id, full: normFa([p.first_name, p.last_name].filter(Boolean).join(' ')), last: normFa(p.last_name), mobile: p.mobile });
       }
-      return { accounts: new Map(accs.map((a) => [normFa(a.name), a])), byAccount, types: byName(lists.types), users: byName(lists.users), statuses: byName(lists.statuses), todo: (lists.statuses.find((s) => s.kind === 'todo') || {}).id ?? null };
+      return { accounts: new Map(accs.map((a) => [normFa(a.name), a])), byAccount, types: byName(lists.types), closed: new Set(lists.statuses.filter((s) => isClosedKind(s.kind)).map((s) => s.id)), users: byName(lists.users), statuses: byName(lists.statuses), todo: (lists.statuses.find((s) => s.kind === 'todo') || {}).id ?? null };
     },
     row(c, ctx) {
       const errs = [];
@@ -135,8 +180,14 @@ export const IMPORT_DEFS = {
       const t = parseTime(c.time); if (!t) errs.push(fail('ساعت', `ساعت «${c.time}» معتبر نیست (نمونه: 09:30).`, c.time));
       const type_id = lookup(ctx.types, c.type, 'نوع کار', 'نوع', errs), user_id = lookup(ctx.users, c.user, 'کاربر', 'کاربر', errs);
       const status_id = empty(c.status) ? ctx.todo : lookup(ctx.statuses, c.status, 'وضعیت', 'وضعیت', errs);
+      const bell = faKey(S(c.reminder)), reminder = ['روشن', 'بله', '1', 'on', 'yes'].includes(bell);
+      if (bell && !reminder && !['خاموش', 'خیر', '0', 'off', 'no'].includes(bell)) errs.push(fail('یادآوری', 'یادآوری باید «روشن» یا «خاموش» باشد.', c.reminder));
+      if (reminder && d && t) {                        // same alarm rules as the task form
+        if (ctx.closed.has(status_id)) errs.push(fail('یادآوری', CLOSED_ALARM_MSG, c.reminder));
+        else if (isPastTask({ due_date: d.iso, due_time: t.text })) errs.push(fail('یادآوری', PAST_ALARM_MSG, c.reminder));
+      }
       if (errs.length) return { errors: errs };
-      return { payload: { account_id: acc.id, person_id, description: S(c.description) || null, due_date: d.iso, due_time: t.text, type_id, user_id, status_id } };
+      return { payload: { account_id: acc.id, person_id, description: S(c.description) || null, due_date: d.iso, due_time: t.text, type_id, user_id, status_id, reminder } };
     },
     async insertMany(payloads) { await api.bulkInsert('tasks', payloads); },
   },

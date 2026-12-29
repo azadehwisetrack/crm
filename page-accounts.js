@@ -57,6 +57,9 @@ export async function renderAccounts(view) {
       { key: 'district', title: 'منطقه', width: 120, value: (a) => a.district, edit: accountEdit('district'), bulk: textBulk('district') },
       { key: 'address', title: 'آدرس', width: 280, value: (a) => a.address, edit: accountEdit('address', { type: 'textarea' }), bulk: textBulk('address', { type: 'textarea' }) },
       { key: 'field', title: 'حوزه فعالیت', width: 150, value: (a) => a.activity_fields?.name, edit: accountFieldEdit(lists.fields || []), bulk: accountFieldBulk(lists.fields || []) },
+      // Hidden by default on screen (show them from the column settings), but always written to the Excel export.
+      ...[['latitude', 'عرض جغرافیایی', 130], ['longitude', 'طول جغرافیایی', 130], ['gln', 'کد GLN', 150], ['software', 'نرم‌افزار', 140], ['image_url', 'لینک تصویر', 220], ['notes', 'توضیحات', 260], ['code', 'کد اکانت', 110]]
+        .map(([key, title, width]) => ({ key, title, width, value: (a) => a[key], hiddenByDefault: true, alwaysExport: true })),
       // Tags: several per account. The filter lists every tag separately (a row matches when it has ANY ticked tag); the cell has a button to edit them.
       { key: 'tags', title: 'تگ‌ها', width: 230, value: (a) => (a.tag_names || []).join('، '), values: (a) => a.tag_names || [],
         render: (a, ctx) => { const m = tagById(); return tagsView((a.tag_ids || []).map((id) => m.get(id)).filter(Boolean), () => openAccountTagsDialog({ account: a, current: a.tag_ids || [], onSaved: (ids) => { const mm = tagById(); ctx.update({ tag_ids: ids, tag_names: ids.map((i) => mm.get(i)?.name).filter(Boolean) }); } })); } },

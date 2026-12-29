@@ -81,7 +81,7 @@ export const api = {
   },
 
   // ---- accounts
-  accounts: () => cached('accounts', () => pagedAll('accounts', 'id,code,name,landline,city,district,address,field_id,status,importance,activity_fields(name)', ['name', 'id'])),
+  accounts: () => cached('accounts', () => pagedAll('accounts', 'id,code,name,landline,city,district,address,field_id,status,importance,latitude,longitude,gln,software,image_url,notes,activity_fields(name)', ['name', 'id'])),
   accountNames: () => cached('accountNames', () => pagedAll('accounts', 'id,name', ['name', 'id'], (x) => x.eq('status', 'active'))),
   account: (id) => q(sb.from('accounts').select('*,activity_fields(name)').eq('id', id).maybeSingle()),
   createAccount: (row) => w(sb.from('accounts').insert(row).select().single()),
