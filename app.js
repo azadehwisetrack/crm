@@ -1,3 +1,4 @@
+import { renderPerson } from './page-person.js';
 import { el, clear, initNetworkBanner, installInputNormalizer } from './ui.js';
 import { icon } from './icons.js';
 import { t, NAV, menuOfPath } from './i18n.js';
@@ -27,6 +28,7 @@ const ALL = ['admin', 'user'];
 route('/dashboard', { roles: ALL, render: renderDashboard });
 route('/accounts', { roles: ALL, render: renderAccounts });
 route('/account/:id', { roles: ALL, render: renderAccount });
+route('/person/:id', { roles: ALL, render: renderPerson });
 route('/persons', { roles: ALL, render: renderPersons });
 route('/tasks', { roles: ALL, render: renderTasks });
 route('/plan', { roles: ALL, render: renderPlan });

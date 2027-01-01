@@ -14,8 +14,9 @@ self.addEventListener('fetch', (e) => {
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
+  const url = e.notification.data?.url || '#/tasks';
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cs) => {
-    for (const c of cs) if ('focus' in c) return c.focus();
-    return self.clients.openWindow('./#/tasks');
+    for (const c of cs) if ('focus' in c) { c.postMessage({ type: 'open', url }); return c.focus(); }
+    return self.clients.openWindow('./' + url);
   }));
 });

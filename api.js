@@ -88,13 +88,15 @@ export const api = {
   updateAccount: (id, patch) => w(sb.from('accounts').update(patch).eq('id', id).select().single()),
 
   // ---- persons (contacts)
-  persons: () => cached('persons', () => pagedAll('contacts', 'id,first_name,last_name,mobile,job_title,notes,account_contacts(status,accounts(id,name))', ['last_name', 'first_name', 'id'])),
+  persons: () => cached('persons', () => pagedAll('contacts', 'id,first_name,last_name,mobile,extra_mobiles,contact_phone_choice(mobile),job_title,notes,account_contacts(status,accounts(id,name))', ['last_name', 'first_name', 'id'])),
   accountPersons: async (accountId) => {
-    const rows = await q(sb.from('account_contacts').select('contacts(id,first_name,last_name,mobile,job_title,notes)').eq('account_id', accountId).eq('status', 'active'));
+    const rows = await q(sb.from('account_contacts').select('contacts(id,first_name,last_name,mobile,extra_mobiles,contact_phone_choice(mobile),job_title,notes)').eq('account_id', accountId).eq('status', 'active'));
     return rows.map((r) => r.contacts).filter(Boolean).sort((a, b) => String(a.last_name).localeCompare(String(b.last_name), 'fa'));
   },
   // Who already owns this mobile number (used to explain a duplicate-mobile error).
-  personByMobile: (mobile) => q(sb.from('contacts').select('first_name,last_name').eq('mobile', mobile).maybeSingle()),
+  personByMobile: async (mobile) => (await q(sb.from('contacts').select('id,first_name,last_name').or(`mobile.eq.${mobile},extra_mobiles.cs.{${mobile}}`).limit(1)))[0] || null,
+  person: (id) => q(sb.from('contacts').select('id,first_name,last_name,mobile,extra_mobiles,contact_phone_choice(mobile),job_title,notes').eq('id', id).maybeSingle()),
+  setDefaultMobile: (contactId, mobile) => w(sb.from('contact_phone_choice').upsert({ contact_id: contactId, mobile }, { onConflict: 'contact_id,user_id' })),
   // Active accounts a person belongs to: [{ id, name }]
   personLinks: async (personId) => (await q(sb.from('account_contacts').select('accounts(id,name)').eq('contact_id', personId).eq('status', 'active'))).map((r) => r.accounts).filter(Boolean),
   // ---- tags (settings: create / rename / delete; accounts: attach)

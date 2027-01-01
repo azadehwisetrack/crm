@@ -16,7 +16,7 @@ function times(task) {
   return { start, end: new Date(start.getTime() + LEN_MIN * 60000) };
 }
 const title = (t) => `⏰ ${t.account_name || 'کار'}${t.description ? ' — ' + String(t.description).replace(/\s+/g, ' ').slice(0, 60) : ''}`;
-const details = (t) => [t.description, t.person_name ? 'شخص: ' + t.person_name : '', 'CRM: ' + location.origin + location.pathname + '#/tasks'].filter(Boolean).join('\n');
+const details = (t) => [t.description, t.person_name ? 'شخص: ' + t.person_name : '', 'CRM: ' + location.origin + location.pathname + (t.account_id ? '#/account/' + t.account_id : '#/tasks')].filter(Boolean).join('\n');
 
 // Opens Google Calendar's "new event" form already filled in, in the Google account of `email`.
 export function gcalUrl(task, email) {

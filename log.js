@@ -6,7 +6,7 @@ import { openTaskDialog } from './dlg-task.js';
 
 const TABLES = { accounts: 'اکانت', contacts: 'شخص', account_contacts: 'ارتباط شخص', opportunities: 'وضعیت فروش', tasks: 'کار', account_tags: 'تگ اکانت', account_access: 'دسترسی اکانت', activities: 'اقدام', support_results: 'نتیجهٔ پشتیبانی', tags: 'تگ', products: 'محصول', settings: 'تنظیم', lookups: 'مقدار فهرست', task_users: 'کاربر کار', task_types: 'نوع کار', task_statuses: 'وضعیت کار', activity_fields: 'حوزه فعالیت', profiles: 'حساب کاربری' };
 const VERBS = { insert: 'ایجاد کرد', update: 'ویرایش کرد', delete: 'حذف کرد' };
-const FIELDS = { name: 'عنوان', description: 'شرح', status_id: 'وضعیت', type_id: 'نوع', user_id: 'کاربر', due_date: 'تاریخ', due_time: 'ساعت', reminder: 'یادآوری', person_id: 'شخص', account_id: 'اکانت', contact_id: 'شخص', first_name: 'نام', last_name: 'نام خانوادگی', mobile: 'موبایل', job_title: 'عنوان شغلی', notes: 'توضیحات', note: 'یادداشت', city: 'شهر', district: 'منطقه', address: 'آدرس', landline: 'تلفن', latitude: 'عرض جغرافیایی', longitude: 'طول جغرافیایی', image_url: 'لینک تصویر', field_id: 'حوزه فعالیت', importance: 'امتیاز', stage: 'مرحله', status: 'وضعیت', product_id: 'محصول', tag_id: 'تگ', is_primary: 'اصلی', role: 'نقش' };
+const FIELDS = { name: 'عنوان', description: 'شرح', status_id: 'وضعیت', type_id: 'نوع', user_id: 'کاربر', due_date: 'تاریخ', due_time: 'ساعت', reminder: 'یادآوری', person_id: 'شخص', account_id: 'اکانت', contact_id: 'شخص', first_name: 'نام', last_name: 'نام خانوادگی', mobile: 'موبایل', extra_mobiles: 'موبایل‌های دیگر', job_title: 'عنوان شغلی', notes: 'توضیحات', note: 'یادداشت', city: 'شهر', district: 'منطقه', address: 'آدرس', landline: 'تلفن', latitude: 'عرض جغرافیایی', longitude: 'طول جغرافیایی', image_url: 'لینک تصویر', field_id: 'حوزه فعالیت', importance: 'امتیاز', stage: 'مرحله', status: 'وضعیت', product_id: 'محصول', tag_id: 'تگ', is_primary: 'اصلی', role: 'نقش' };
 const dt = new Intl.DateTimeFormat('fa-IR-u-ca-persian-nu-latn', { timeZone: 'Asia/Tehran', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
 const val = (v) => (v === null || v === '' ? '—' : v === 'true' ? 'بله' : v === 'false' ? 'خیر' : v);
 
@@ -53,7 +53,7 @@ function entry(e, redraw) {
 
 export function logFeed() {
   const list = el('ul', { class: 'log-list' });
-  const only = el('input', { type: 'checkbox' });
+  const only = el('input', { type: 'checkbox', checked: true });
   const all = el('button', { type: 'button', class: 'btn ghost' }, icon('check', 16), 'همه خوانده شد');
   const more = el('button', { type: 'button', class: 'btn ghost', hidden: true }, 'موارد بیشتر');
   let last = null, seq = 0;

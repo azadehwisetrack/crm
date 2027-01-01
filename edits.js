@@ -1,3 +1,4 @@
+import { defMobile } from './phone.js';
 import { api } from './api.js';
 import { resetAccounts } from './lists.js';
 import { faText, normMobile, isMobile } from './normalize.js';
@@ -40,19 +41,24 @@ export const accountFieldEdit = (fields) => ({
 // Person text field: first_name, last_name (required), job_title, mobile (validated).
 export const personEdit = (field, { required = false, type = 'text' } = {}) => ({
   type, required, num: field === 'mobile',
-  getValue: (p) => p[field] || '',
+  getValue: (p) => (field === 'mobile' ? defMobile(p) : p[field] || ''),
   save: async (p, v) => {
     let value = clean(v);
     if (field === 'mobile') {
       value = normMobile(v) || null;
       if (String(v ?? '').trim() && !isMobile(value)) throw fail(BAD_MOBILE);
     }
-    try { await api.updatePerson(p.id, { [field]: value }); }
+    const old = field === 'mobile' ? defMobile(p) : null;
+    const patch = old && old !== p.mobile ? { extra_mobiles: p.extra_mobiles.map((m) => (m === old ? value : m)).filter(Boolean) } : { [field]: value };
+    try {
+      await api.updatePerson(p.id, patch);
+      if (old && value && p.contact_phone_choice?.length) { await api.setDefaultMobile(p.id, value); p.contact_phone_choice = [{ mobile: value }]; }
+    }
     catch (e) {
       if (e.code === '23505') throw fail(await dupMobileMessage(value));
       throw e;
     }
-    return { [field]: value };
+    return patch;
   },
 });
 

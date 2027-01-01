@@ -26,12 +26,13 @@ export async function ensureNotificationPermission() {
   try { return (await Notification.requestPermission()) === 'granted'; } catch { return false; }
 }
 
-async function showSystemNotification(title, body, id) {
+async function showSystemNotification(title, body, id, accountId) {
   if (!notificationsSupported() || Notification.permission !== 'granted') return;
-  const opts = { body, tag: 'task-' + id, lang: 'fa', dir: 'rtl', requireInteraction: true };
+  const opts = { body, tag: 'task-' + id, lang: 'fa', dir: 'rtl', requireInteraction: true, data: { url: accountId ? '#/account/' + accountId : '#/tasks' } };
   try {
     if (swReg) { await swReg.showNotification(title, opts); return; }
-    new Notification(title, opts);
+    const n = new Notification(title, opts);
+    n.onclick = () => { window.focus(); location.hash = opts.data.url; n.close(); };
   } catch (e) { console.error(e); }
 }
 
@@ -47,7 +48,9 @@ function showInApp(t, hhmm) {
     n.remove();
     try { const row = await api.task(t.id); if (row) openTaskDialog({ task: row, onSaved: () => window.dispatchEvent(new HashChangeEvent('hashchange')) }); } catch (e) { toastError(e); }
   });
-  n.append(text, el('div', { class: 'actions' }, open, x));
+  const acc = el('button', { type: 'button', class: 'btn primary' }, 'صفحهٔ اکانت');
+  acc.addEventListener('click', () => { n.remove(); document.querySelectorAll('dialog[open]').forEach((d) => d.close()); location.hash = '#/account/' + t.account_id; });
+  n.append(text, el('div', { class: 'actions' }, acc, open, x));
   box.append(n);
   setTimeout(() => n.remove(), 10 * 60 * 1000);
 }
@@ -66,7 +69,7 @@ async function check() {
     if (due > now || now - due > MAX_AGE_MS || seen[key]) continue;
     seen[key] = now; changed = true;
     showInApp(t, hhmm);
-    showSystemNotification(`⏰ یادآوری کار — ${hhmm}`, [t.account_name, t.person_name, t.description ? String(t.description).replace(/\s+/g, ' ').slice(0, 120) : ''].filter(Boolean).join(' — '), t.id);
+    showSystemNotification(`⏰ یادآوری کار — ${hhmm}`, [t.account_name, t.person_name, t.description ? String(t.description).replace(/\s+/g, ' ').slice(0, 120) : ''].filter(Boolean).join(' — '), t.id, t.account_id);
   }
   if (changed) saveSeen(seen);
 }
@@ -76,6 +79,8 @@ export async function startReminders(profile) {
   taskUserId = profile?.task_user_id ?? null;
   if (!taskUserId) return;
   if ('serviceWorker' in navigator) { try { swReg = await navigator.serviceWorker.register('sw.js'); } catch { swReg = null; } }
+  navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.type === 'open') location.hash = e.data.url; });
+  navigator.serviceWorker?.startMessages?.();
   check();
   timer = setInterval(check, 30000);
   document.addEventListener('visibilitychange', onVisible);

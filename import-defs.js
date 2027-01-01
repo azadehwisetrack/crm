@@ -132,7 +132,7 @@ export const IMPORT_DEFS = {
       { key: 'account', title: 'اکانت', aliases: ['عنوان اکانت', 'نام اکانت'], example: 'داروخانه دکتر احمدی' },
       { key: 'notes', title: 'توضیحات', aliases: ['توضیح', 'یادداشت'], example: '' },
     ],
-    async context() { const [persons, accs] = await Promise.all([api.persons(), api.accountNames()]); return { mobiles: new Set(persons.map((p) => p.mobile).filter(Boolean)), accounts: new Map(accs.map((a) => [normFa(a.name), a.id])) }; },
+    async context() { const [persons, accs] = await Promise.all([api.persons(), api.accountNames()]); return { mobiles: new Set(persons.flatMap((p) => [p.mobile, ...(p.extra_mobiles || [])]).filter(Boolean)), accounts: new Map(accs.map((a) => [normFa(a.name), a.id])) }; },
     row(c, ctx, st) {
       const errs = [], last = S(c.last);
       if (!last) errs.push(fail('نام خانوادگی', 'نام خانوادگی خالی است.'));
@@ -171,7 +171,7 @@ export const IMPORT_DEFS = {
       const byAccount = new Map();
       for (const p of persons) for (const l of p.account_contacts || []) if (l.status === 'active' && l.accounts) {
         if (!byAccount.has(l.accounts.id)) byAccount.set(l.accounts.id, []);
-        byAccount.get(l.accounts.id).push({ id: p.id, full: normFa([p.first_name, p.last_name].filter(Boolean).join(' ')), last: normFa(p.last_name), mobile: p.mobile });
+        byAccount.get(l.accounts.id).push({ id: p.id, full: normFa([p.first_name, p.last_name].filter(Boolean).join(' ')), last: normFa(p.last_name), mobiles: [p.mobile, ...(p.extra_mobiles || [])] });
       }
       return { accounts: new Map(accs.map((a) => [normFa(a.name), a])), byAccount, types: byName(lists.types), products: byName(lists.products), closed: new Set(lists.statuses.filter((s) => isClosedKind(s.kind)).map((s) => s.id)), users: byName(lists.users), statuses: byName(lists.statuses), todo: (lists.statuses.find((s) => s.kind === 'todo') || {}).id ?? null };
     },
@@ -183,7 +183,7 @@ export const IMPORT_DEFS = {
       let person_id = null;
       if (!empty(c.person) && acc) {
         const q = normFa(S(c.person)), m = normMobile(NUM(c.person)), list = ctx.byAccount.get(acc.id) || [];
-        const hit = list.find((p) => p.full === q) || list.find((p) => p.last === q) || list.find((p) => m && p.mobile === m);
+        const hit = list.find((p) => p.full === q) || list.find((p) => p.last === q) || list.find((p) => m && p.mobiles.includes(m));
         if (hit) person_id = hit.id; else errs.push(fail('شخص', `شخصی با نام «${S(c.person)}» در اکانت «${acc.name}» پیدا نشد (ابتدا شخص را به این اکانت اضافه کنید).`, c.person));
       }
       const d = parseDate(c.date); if (!d) errs.push(fail('تاریخ', `تاریخ «${c.date}» معتبر نیست (نمونه: 1405/09/10).`, c.date));

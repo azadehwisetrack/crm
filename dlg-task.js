@@ -6,13 +6,14 @@ import { field, selectEl, dateField, timeField, wireForm } from './fields.js';
 import { accountPicker } from './account-picker.js';
 import { todayTehran, formatTime } from './jalali.js';
 import { faText } from './normalize.js';
+import { defMobile } from './phone.js';
 import { deleteTask } from './delete-dialogs.js';
 import { state } from './auth.js';
 import { getGcal, gcalUrl, downloadIcs, isEmail } from './gcal.js';
 import { isPastTask, isClosedKind, PAST_ALARM_MSG, CLOSED_ALARM_MSG } from './tasks-ui.js';
 import { ensureNotificationPermission } from './reminders.js';
 
-const personLabel = (p) => [[p.first_name, p.last_name].filter(Boolean).join(' '), p.mobile].filter(Boolean).join(' · ');
+const personLabel = (p) => [[p.first_name, p.last_name].filter(Boolean).join(' '), defMobile(p)].filter(Boolean).join(' · ');
 
 // Create / edit a task, or create a new one as a copy of another (copyFrom). Date and time default to "now" and can be edited.
 // Choosing an account fills the person automatically when that account has exactly one person.
@@ -78,7 +79,7 @@ export async function openTaskDialog({ task = null, copyFrom = null, account = n
     const snap = () => {
       const d = date.value(), tm = time.value();
       if (!d.ok || !d.iso || !tm.ok) return null;
-      return { id: task?.id, account_name: picker.input.value.trim() || task?.account_name, person_name: personSel.value ? personSel.selectedOptions[0]?.textContent : '', description: desc.value, due_date: d.iso, due_time: tm.text };
+      return { id: task?.id, account_id: picker.getId(), account_name: picker.input.value.trim() || task?.account_name, person_name: personSel.value ? personSel.selectedOptions[0]?.textContent : '', description: desc.value, due_date: d.iso, due_time: tm.text };
     };
     const open = el('button', { type: 'button', class: 'btn' }, icon('calendar', 16), 'افزودن به گوگل کلندر');
     const ics = el('button', { type: 'button', class: 'btn ghost' }, 'دانلود فایل تقویم (ICS)');
@@ -102,6 +103,11 @@ export async function openTaskDialog({ task = null, copyFrom = null, account = n
     gcalBox,
     err, el('div', { class: 'actions' }, btn, copyBtn, delBtn));
   const { close } = openDialog(edit ? 'ویرایش کار' : copyFrom ? 'کار جدید (کپی)' : 'کار جدید', form);
+  if (edit && task.account_id) {
+    const go = el('a', { class: 'btn', href: '#/account/' + task.account_id }, 'رفتن به صفحهٔ اکانت «' + (task.account_name || '') + '»');
+    go.addEventListener('click', () => close());
+    form.prepend(el('div', { class: 'actions' }, go));
+  }
   (accountId0 ? desc : picker.input).focus();
 
   if (copyBtn) {

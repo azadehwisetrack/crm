@@ -2,7 +2,7 @@ import { el, toastError } from './ui.js';
 import { icon } from './icons.js';
 import { api } from './api.js';
 import { dataTable } from './datatable.js';
-import { phoneCell } from './phone.js';
+import { phonesCell, allMobiles } from './phone.js';
 import { personEdit, textBulk } from './edits.js';
 import { openPersonDialog } from './dlg-person.js';
 import { openImportDialog } from './import-dialog.js';
@@ -19,8 +19,9 @@ export async function renderPersons(view) {
     onBulk: (rows, patch) => api.bulkUpdatePersons(rows.map((r) => r.id), patch),
     columns: [
       { key: 'first', title: 'نام', width: 130, value: (p) => p.first_name, edit: personEdit('first_name') },
+      { key: 'open', title: 'صفحه', width: 70, noSort: true, noFilter: true, noExport: true, value: () => '', render: (p) => el('a', { href: '#/person/' + p.id }, 'باز کردن') },
       { key: 'last', title: 'نام خانوادگی', width: 160, value: (p) => p.last_name, edit: personEdit('last_name', { required: true }) },
-      { key: 'mobile', title: 'شماره موبایل', width: 150, value: (p) => p.mobile, render: (p) => phoneCell(p.mobile), edit: personEdit('mobile') },
+      { key: 'mobile', title: 'شماره موبایل', width: 150, value: (p) => allMobiles(p).join('، '), render: (p) => phonesCell(p), edit: personEdit('mobile') },
       { key: 'job', title: 'عنوان شغلی', width: 150, value: (p) => p.job_title, edit: personEdit('job_title'), bulk: textBulk('job_title') },
       { key: 'notes', title: 'توضیحات', width: 260, cls: 'note', value: (p) => p.notes, edit: personEdit('notes', { type: 'textarea' }) },
       { key: 'accounts', title: 'اکانت', width: 240, value: (p) => accountsOf(p).map((a) => a.name).join('، '),

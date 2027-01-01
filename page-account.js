@@ -4,7 +4,7 @@ import { api } from './api.js';
 import { loadLists } from './lists.js';
 import { STAGE_LABELS, STAGE_CHOICES } from './i18n.js';
 import { dataTable } from './datatable.js';
-import { phoneCell } from './phone.js';
+import { phoneCell, phonesCell, allMobiles } from './phone.js';
 import { taskColumns, taskRowClass } from './tasks-ui.js';
 import { personEdit, clean, fail, DUP_ACCOUNT } from './edits.js';
 import { openAccountDialog } from './dlg-account.js';
@@ -83,7 +83,7 @@ export async function renderAccount(view, { params }) {
     drawPreview();
     const imageBox = el('div', {}, imgLink, preview);
     const info = [['تلفن', field('landline', { num: true, render: (v) => (v ? phoneCell(v) : '') })], ['شهر', field('city')], ['منطقه', field('district')],
-      ['آدرس', field('address', { type: 'textarea' })], ['موقعیت روی نقشه', geoRow], ['لینک تصویر', imageBox]];
+      ['آدرس', field('address', { type: 'textarea' })], ['موقعیت روی نقشه', geoRow]];
     // desktop (RTL): tags, activity field and notes in the right column; everything else in the left one
     const main = [['تگ‌ها', quickTagBar({ account, tags: allTags, current: tagIds, top: topTags || [], onChange: (ids) => { d.tagIds = ids; } })], ['حوزه فعالیت', fieldSel]];
     const infoList = (rows) => el('dl', { class: 'info' }, rows.map(([k, v]) => [el('dt', {}, k), el('dd', {}, v || '—')]));
@@ -99,7 +99,8 @@ export async function renderAccount(view, { params }) {
     view.append(el('div', { class: 'page-head' }, el('div', { class: 'acc-head' }, title, stars), el('div', { class: 'actions' }, editBtn, mergeBtn, delBtn)),
       el('div', { class: 'card info-grid' },
         el('div', { class: 'acc-main' }, infoList(main), el('div', { class: 'notes-box' }, el('h3', {}, 'توضیحات'), field('notes', { type: 'textarea' }))),
-        el('div', { class: 'acc-rest' }, infoList(info))));
+        el('div', { class: 'acc-rest' }, infoList(info)),
+        el('div', { class: 'acc-img' }, el('h3', {}, 'تصویر'), imageBox)));
 
     const addP = el('button', { type: 'button', class: 'btn primary' }, icon('plus', 17), el('span', { class: 'btn-label' }, 'شخص'));
     addP.addEventListener('click', () => openAddPersonDialog({ account, onSaved: load }));
@@ -119,7 +120,9 @@ export async function renderAccount(view, { params }) {
             return cb;
           } },
         { key: 'first', title: 'نام', width: 130, value: (p) => p.first_name, edit: personEdit('first_name') }, { key: 'last', title: 'نام خانوادگی', width: 160, value: (p) => p.last_name, edit: personEdit('last_name', { required: true }) },
-        { key: 'mobile', title: 'موبایل', width: 150, value: (p) => p.mobile, render: (p) => phoneCell(p.mobile), edit: personEdit('mobile') }, { key: 'job', title: 'عنوان شغلی', width: 150, value: (p) => p.job_title, edit: personEdit('job_title') },
+        { key: 'mobile', title: 'موبایل', width: 150, value: (p) => allMobiles(p).join('، '), render: (p) => phonesCell(p), edit: personEdit('mobile') }, { key: 'job', title: 'عنوان شغلی', width: 150, value: (p) => p.job_title, edit: personEdit('job_title') },
+        { key: 'notes', title: 'توضیحات', width: 240, cls: 'note', value: (p) => p.notes, edit: personEdit('notes', { type: 'textarea' }) },
+        { key: 'page', title: 'صفحه', width: 70, noSort: true, noFilter: true, noExport: true, value: () => '', render: (p) => el('a', { href: '#/person/' + p.id }, 'باز کردن') },
         { key: 'act', title: '', width: 90, noSort: true, noFilter: true, noExport: true, value: () => '',
           render: (p) => el('span', { class: 'row-actions' }, ibtn('edit', 'ویرایش', () => openPersonDialog({ person: p, account, onSaved: load })),
             ibtn('x', 'جدا کردن از این اکانت', async () => { if (!window.confirm('این شخص از اکانت جدا شود؟ (خود شخص حذف نمی‌شود.)')) return; try { await api.unlinkPerson(account.id, p.id); toast('شخص از اکانت جدا شد.', 'ok'); load(); } catch (e) { toast(friendlyError(e), 'error'); } })) },

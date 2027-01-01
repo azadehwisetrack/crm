@@ -14,6 +14,15 @@ const isMobileDevice = () => /Android|iPhone|iPad|iPod/i.test((typeof navigator 
 let openPop = null;
 function closePop(refocus) { if (!openPop) return; const { pop, btn, off } = openPop; pop.remove(); document.removeEventListener('mousedown', off, true); openPop = null; if (refocus) btn.focus(); }
 
+export const allMobiles = (p) => [p.mobile, ...(p.extra_mobiles || [])].filter(Boolean);
+// The number this login user chose as default (else the stored first number).
+export const defMobile = (p) => { const c = p.contact_phone_choice?.[0]?.mobile; return allMobiles(p).includes(c) ? c : p.mobile || ''; };
+export function phonesCell(p) {
+  const d = defMobile(p);
+  if (!d) return '—';
+  return el('span', { class: 'phones' }, [d, ...allMobiles(p).filter((m) => m !== d)].map((m) => phoneCell(m)));
+}
+
 // A mobile number that opens a small menu: call / SMS / WhatsApp / Bale.
 // Every item is centered; the menu is exactly as wide as its widest item (see .pop-menu in app-extra.css).
 export function phoneCell(mobile) {
